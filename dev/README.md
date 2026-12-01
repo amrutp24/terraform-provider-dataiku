@@ -45,8 +45,8 @@ are real observations from this project:
   created through it.
 - The **`dataiku/dss`** image this compose file pulls carries no licence and
   serves the API. Checked on 2026-11-21 against 15.2.0, which is what `latest`
-  is today, and against 15.0.0: the acceptance suite passed on both, 37 tests
-  and none failing. The scenario cases a licence gates are skipped there:
+  is today, and against 15.0.0: the acceptance suite passed on both with
+  nothing failing. The scenario cases a licence gates are skipped there:
   temporal triggers, rejected with `Triggers of type temporal are not
   available in your license`, and custom Python scenarios.
 - An **older `dataiku/dss` container** refused outright, and the API key screen
