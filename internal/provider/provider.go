@@ -232,6 +232,7 @@ func (p *dataikuProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewContainerExecutionConfigResource,
 		NewContainerSettingsResource,
 		NewGlobalAPIKeyResource,
+		NewPluginResource,
 	}
 }
 

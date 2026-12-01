@@ -4,6 +4,35 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `dataiku_plugin`, which installs a plugin from the Dataiku store or from a
+  git repository, updates it, and removes it.
+
+  The store has no versions to pin, so a store install takes what is current.
+  `update_trigger` moves it to the store's current version later. A git
+  install is pinned by `git_checkout`, and changing that updates the plugin in
+  place.
+
+  Set `python_interpreter` and the provider builds the code environment the
+  plugin declares and selects it, which DSS does not do on its own and
+  without which most plugins do nothing.
+
+  A plugin's settings, parameter sets and presets are not managed.
+
+### Notes
+
+- Plugin operations run as tasks on the instance, and DSS reports their
+  outcome in ways that are easy to misread. An install it refuses answers
+  200, with the refusal inside the task's result. A delete that worked
+  reports `success: false`. Building a code environment returns the
+  environment's name whether or not it was built. A task that throws is
+  reported once and then forgotten, so its error is lost to any client that
+  retries the read. The provider reads all of these, and the test fake
+  reproduces them.
+
 ## [0.9.1] - 2026-11-30
 
 ### Added

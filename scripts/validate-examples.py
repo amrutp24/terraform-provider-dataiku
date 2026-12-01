@@ -169,6 +169,15 @@ def build_mirror(work):
 def validate_dir(path, label, failures, tf):
     # -upgrade so a lock file left in an example directory by an earlier run
     # cannot pin a version the mirror does not hold.
+    #
+    # With --build the lock file has to go altogether. Every build is filed
+    # under the same version and has a different checksum, and -upgrade does
+    # not let a new checksum replace the one recorded for a version. The file
+    # is ignored by git and written by this script, so nothing is lost.
+    if EXPECT_VERSION:
+        lock = os.path.join(path, ".terraform.lock.hcl")
+        if os.path.exists(lock):
+            os.remove(lock)
     init = run([tf, "init", "-upgrade", "-backend=false", "-no-color", "-input=false"], path)
     if init.returncode != 0:
         failures.append((label, "init", init.stdout + init.stderr))
