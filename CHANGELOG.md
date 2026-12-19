@@ -22,6 +22,27 @@ All notable changes to this provider are documented here. The format follows
 
   A plugin's settings, parameter sets and presets are not managed.
 
+- `dataiku_sso_settings`, `dataiku_ldap_settings` and
+  `dataiku_azure_ad_settings`, which configure how people sign in: single
+  sign-on over OpenID Connect, SAML or SPNEGO, an LDAP directory, and user
+  and group lookup in Microsoft Entra ID.
+
+  `settings_json` takes DSS's own field names and manages only the fields it
+  names, so settings made by hand in the same screen are left alone.
+  Secrets go in `secrets_json`, or in the write-only `secrets_json_wo` on
+  Terraform 1.11 and later, and are never read back. Destroying the resource
+  puts back what the fields held before it first wrote them.
+
+- `dataiku_global_variables`, which manages the instance's global variables.
+  It is authoritative over the whole document, and puts the previous
+  variables back when destroyed.
+
+- Data sources that list what is on an instance: `dataiku_users`,
+  `dataiku_groups`, `dataiku_connections`, `dataiku_code_envs`,
+  `dataiku_global_api_keys` and `dataiku_plugins`. Each returns the ids
+  `terraform import` takes, so an `import` block with `for_each` can adopt
+  everything of a kind at once.
+
 ### Notes
 
 - Plugin operations run as tasks on the instance, and DSS reports their
@@ -32,6 +53,25 @@ All notable changes to this provider are documented here. The format follows
   reported once and then forgotten, so its error is lost to any client that
   retries the read. The provider reads all of these, and the test fake
   reproduces them.
+
+- DSS answers 200 to a sign-on settings document whatever is in it. A field
+  it does not have is dropped, and a value an enumeration does not have is
+  replaced by the default. `trustAllCerts` in the Azure AD settings is
+  accepted, echoed back as `true` in the answer, and not kept. The sign-on
+  resources read the document again after every write, fail the apply when
+  it is not what was sent, and put the previous settings back.
+
+- `dev/docker-compose.yml` has a Keycloak behind the `sso` profile, and an
+  acceptance test that configures OpenID Connect with `dataiku_sso_settings`
+  and signs in through it. It runs when `DATAIKU_TEST_OIDC_ISSUER` is set.
+
+- Switching LDAP on needs a licence that includes it. Without one DSS stores
+  the settings while `enabled` is `false` and refuses `enabled = true`.
+
+- DSS drops a null global variable without saying so, at any depth. One at
+  the top level or inside an object is refused at plan time. One inside a
+  list of objects is caught when the variables are read back after the
+  write, which fails the apply and restores the previous variables.
 
 ## [0.9.2] - 2026-12-19
 

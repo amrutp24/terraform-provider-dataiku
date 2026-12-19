@@ -1,0 +1,185 @@
+package provider
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Helpers for resources that manage some of the fields of a settings document
+// DSS owns, where the configuration names the fields as a JSON object and
+// everything it does not name is left alone.
+
+// mergeDocument lays the configured fields over the document an instance
+// holds. Objects are merged key by key, so naming one field of a nested object
+// leaves its neighbours as they are. Anything else replaces what was there,
+// lists included: a list has no keys to merge on. A null removes the field.
+func mergeDocument(document, configured map[string]any) {
+	for key, value := range configured {
+		if value == nil {
+			delete(document, key)
+			continue
+		}
+		wanted, isObject := value.(map[string]any)
+		if !isObject {
+			document[key] = value
+			continue
+		}
+		existing, ok := document[key].(map[string]any)
+		if !ok {
+			existing = map[string]any{}
+			document[key] = existing
+		}
+		mergeDocument(existing, wanted)
+	}
+}
+
+// projectDocument reads from a document exactly the fields a configured
+// object names, in the same shape. It is what lets a refresh report drift on
+// the fields Terraform manages without also reporting every field it does not.
+// A field the document does not have reads as null, which is also how a field
+// the configuration asked to remove is spelled.
+func projectDocument(document, shape map[string]any) map[string]any {
+	out := make(map[string]any, len(shape))
+	for key, value := range shape {
+		nested, isObject := value.(map[string]any)
+		if !isObject {
+			out[key] = document[key]
+			continue
+		}
+		inner, _ := document[key].(map[string]any)
+		if inner == nil {
+			inner = map[string]any{}
+		}
+		out[key] = projectDocument(inner, nested)
+	}
+	return out
+}
+
+// documentDifferences lists the configured fields an instance did not store
+// as sent, by dotted path, in a stable order.
+//
+// It exists because DSS answers 200 to a settings write whatever it did with
+// it: a field it does not recognise is dropped, and a value an enumeration
+// does not have is replaced by the default. Reading the document back and
+// comparing is the only way to know.
+func documentDifferences(configured, stored map[string]any, prefix string) []string {
+	var out []string
+	for _, key := range sortedKeys(configured) {
+		at := key
+		if prefix != "" {
+			at = prefix + "." + key
+		}
+		want := configured[key]
+		got, present := stored[key]
+
+		if nested, isObject := want.(map[string]any); isObject {
+			inner, _ := got.(map[string]any)
+			if inner == nil {
+				inner = map[string]any{}
+			}
+			out = append(out, documentDifferences(nested, inner, at)...)
+			continue
+		}
+		switch {
+		case want == nil:
+			if present && got != nil {
+				out = append(out, fmt.Sprintf("%s (asked to remove it, stored %s)", at, compactJSON(got)))
+			}
+		case !present:
+			out = append(out, fmt.Sprintf("%s (dropped)", at))
+		case !jsonEqualValues(want, got):
+			out = append(out, fmt.Sprintf("%s (sent %s, stored %s)", at, compactJSON(want), compactJSON(got)))
+		}
+	}
+	return out
+}
+
+// leafPaths returns the path of every field in a document that is not itself
+// an object, outermost key first, in a stable order.
+func leafPaths(document map[string]any) [][]string {
+	var out [][]string
+	var walk func(map[string]any, []string)
+	walk = func(object map[string]any, at []string) {
+		for _, key := range sortedKeys(object) {
+			here := append(append([]string{}, at...), key)
+			if nested, isObject := object[key].(map[string]any); isObject {
+				walk(nested, here)
+				continue
+			}
+			out = append(out, here)
+		}
+	}
+	walk(document, nil)
+	return out
+}
+
+// secretFieldName matches the names DSS gives fields it encrypts:
+// clientSecret, bindPassword, keystorePassword, credentialsClientSecret and
+// the like.
+var secretFieldName = regexp.MustCompile(`(?i)secret|password`)
+
+// secretFields lists the fields of a document whose name marks them as a
+// secret, by dotted path.
+func secretFields(document map[string]any) []string {
+	var out []string
+	for _, at := range leafPaths(document) {
+		if secretFieldName.MatchString(at[len(at)-1]) {
+			out = append(out, strings.Join(at, "."))
+		}
+	}
+	return out
+}
+
+// withoutSecrets copies a document, leaving out the fields whose name marks
+// them as a secret.
+func withoutSecrets(document map[string]any) map[string]any {
+	out := make(map[string]any, len(document))
+	for key, value := range document {
+		if nested, isObject := value.(map[string]any); isObject {
+			out[key] = withoutSecrets(nested)
+			continue
+		}
+		if secretFieldName.MatchString(key) {
+			continue
+		}
+		out[key] = value
+	}
+	return out
+}
+
+// nullFields lists the fields of a document that are null inside an object,
+// by dotted path. Nulls inside a list are not reported.
+func nullFields(document map[string]any) []string {
+	var out []string
+	for _, at := range leafPaths(document) {
+		if value, _ := getPath(document, at); value == nil {
+			out = append(out, strings.Join(at, "."))
+		}
+	}
+	return out
+}
+
+func sortedKeys(object map[string]any) []string {
+	keys := make([]string, 0, len(object))
+	for key := range object {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// compactJSON renders a value for an error message.
+func compactJSON(v any) string {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	const limit = 120
+	if len(encoded) > limit {
+		return string(encoded[:limit]) + "..."
+	}
+	return string(encoded)
+}
