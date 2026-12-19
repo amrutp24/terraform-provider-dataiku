@@ -4,6 +4,16 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.2] - 2026-12-19
+
+### Security
+
+- Releases are now built with the current stable Go. Earlier ones were built
+  with Go 1.26.0, the oldest version the code supports, and so missed every
+  standard-library security fix made after it. Upgrading is recommended.
+- Updated `golang.org/x/net` to 0.64.0 for GO-2026-7051, excessive CPU use
+  when processing internationalised host names.
+
 ## [0.9.1] - 2026-11-30
 
 ### Added

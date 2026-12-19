@@ -29,7 +29,13 @@ jobs:
         run: python3 scripts/release-notes.py "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/release-notes.md"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: 'go.mod'
+          # Deliberately not go-version-file. The go directive in go.mod is the
+          # oldest Go the code builds with, and building a release with it
+          # leaves out every standard-library security fix made since. This is
+          # the same toolchain the vulnerability check in security.yml scans
+          # with, so what is checked is what ships.
+          go-version: 'stable'
+          check-latest: true
           cache: true
       - name: Import GPG key
         uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
