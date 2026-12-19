@@ -113,6 +113,12 @@ The acceptance tests read `DATAIKU_TEST_USER_PROFILE` and
 `DATAIKU_TEST_USER_PROFILE_ALT` so you can point them at profiles your instance
 actually has; they default to `DESIGNER` and `NONE`.
 
+The sign-on tests write the instance's SSO, LDAP and Azure AD settings and put
+them back, and skip any of the three that is switched on. One step tries to
+switch LDAP on and expects DSS to refuse for want of a licence. Against a
+real instance it runs only when `DATAIKU_TEST_UNLICENSED` is set, because on
+a licensed instance it would really switch LDAP on for a moment.
+
 ## Get an API key
 
 Without opening the UI, which is what the quickstart script does:

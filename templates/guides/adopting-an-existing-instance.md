@@ -65,6 +65,60 @@ Each resource's page gives its import id. The ones that are not simply a name:
 | `dataiku_scenario` | `<project_key>/<scenario_id>` |
 | `dataiku_project_folder` | The id DSS assigned the folder |
 | `dataiku_global_api_key` | The key's id, not its secret or label |
+| `dataiku_plugin` | The plugin's id |
+| `dataiku_global_variables`, `dataiku_sso_settings`, `dataiku_ldap_settings`, `dataiku_azure_ad_settings`, `dataiku_container_settings` | Anything: there is one per instance |
+
+## Everything of a kind at once
+
+Listing every object by hand does not scale past a handful. The list data
+sources return what is on the instance, with the ids `terraform import`
+takes, and an `import` block accepts `for_each` from Terraform 1.7 on. Put
+together, they adopt every group or user in one plan:
+
+```terraform
+data "dataiku_groups" "all" {}
+
+locals {
+  # The three groups DSS ships with are left out.
+  shipped_groups = ["administrators", "data_team", "readers"]
+  own_groups = {
+    for g in data.dataiku_groups.all.groups : g.name => g
+    if g.source_type == "LOCAL" && !contains(local.shipped_groups, g.name)
+  }
+}
+
+import {
+  for_each = local.own_groups
+  to       = dataiku_group.adopted[each.key]
+  id       = each.key
+}
+
+resource "dataiku_group" "adopted" {
+  for_each = local.own_groups
+
+  name        = each.key
+  description = each.value.description
+  admin       = each.value.admin
+}
+```
+
+The plan should again be all imports and no changes. Written this way the
+resource follows the instance: a group somebody adds later is imported by
+the next apply. That is the right shape for taking stock of an instance. To
+make Terraform the source of truth instead, replace the data source with
+your own list once the import has been applied.
+
+Be careful when narrowing the filter afterwards. A group that still exists
+and no longer matches is planned for deletion, like any resource whose
+`for_each` key goes away. A `removed` block with `destroy = false` lets go of
+it without deleting it.
+
+`dataiku_users` adopts users the same way, and its page has the example.
+`dataiku_connections`, `dataiku_code_envs`, `dataiku_global_api_keys` and
+`dataiku_plugins` return the ids to import by. Those resources need
+arguments no list can supply, such as a connection's `params_json`, which
+holds credentials, so their blocks are written by hand or generated as
+above.
 
 ## What an import cannot recover
 
@@ -100,6 +154,14 @@ API gets its id from its name, with anything that is not a letter, digit, dot
 or dash replaced by an underscore. The DSS interface also uppercases, so a
 scenario named `test1` in the browser has the id `TEST1`. Read the id from
 the scenario's URL in DSS rather than working it out.
+
+**Sign-on settings.** Importing `dataiku_sso_settings`,
+`dataiku_ldap_settings` or `dataiku_azure_ad_settings` fills `settings_json`
+with every field the instance holds except the secrets. Cut it down to the
+fields you mean to manage, and supply the secrets again if Terraform should
+own them. A resource that was imported leaves the settings in place when it
+is destroyed, as does `dataiku_global_variables`, because neither saw what
+was there before.
 
 **Containerized execution settings.** `dataiku_container_image_build_config`
 and `dataiku_container_execution_config` seed `settings_json` empty on import,

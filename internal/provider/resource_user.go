@@ -244,6 +244,16 @@ func (r *userResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	if r.client == nil {
 		return
 	}
+	// A plan that changes nothing sends nothing, so there is nothing to
+	// refuse. This is what lets a user be imported as it is. On DSS 15 with no
+	// licence the built-in admin user has the profile DATA_SCIENTIST, which
+	// that instance does not define, and without this an import of admin, the
+	// first user anyone tries, failed while planning over a profile DSS put
+	// there itself. Any change to such a user is still refused below, which
+	// is right: DSS answers 500 to an edit of it, an unchanged one included.
+	if !req.State.Raw.IsNull() && req.Plan.Raw.Equal(req.State.Raw) {
+		return
+	}
 
 	var plan userResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -78,6 +79,14 @@ type fakeDSS struct {
 	// generalSettings is the instance-wide document containerized execution
 	// lives inside.
 	generalSettings map[string]any
+
+	// The sign-on documents live inside generalSettings, as they do on a real
+	// instance. See fakedss_signon_test.go.
+	ldapLicensed  bool
+	signOnWrites  int
+	signOnSecrets map[string]string
+
+	globalVariables map[string]any
 }
 
 // containerConfigKnownFields is what this pretend DSS understands in a
@@ -163,10 +172,15 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 		licensedProfiles: []string{"DESIGNER", "READER", "NONE"},
 		fallbackProfile:  "DESIGNER",
 
+		signOnSecrets:   map[string]string{},
+		globalVariables: map[string]any{},
+
 		generalSettings: map[string]any{
 			// A field the provider does not model, to prove a read-modify-write
 			// cycle does not drop the rest of the document.
-			"ldapSettings": map[string]any{"enabled": false},
+			"ldapSettings":    signOnDefaults("ldapSettings"),
+			"ssoSettings":     signOnDefaults("ssoSettings"),
+			"azureADSettings": signOnDefaults("azureADSettings"),
 			// Present because a real instance always carries it, whatever it is
 			// set to. The value here is a starting point for tests, not a claim
 			// about what DSS ships with.
@@ -193,6 +207,8 @@ func (f *fakeDSS) handler() http.Handler {
 	mux.HandleFunc("/public/api/admin/code-envs/", f.handleCodeEnvs)
 	mux.HandleFunc("/public/api/admin/general-settings/", f.handleGeneralSettings)
 	mux.HandleFunc("/public/api/admin/licensing/status", f.handleLicensingStatus)
+	mux.HandleFunc("/public/api/admin/iam/", f.handleSignOnSettings)
+	mux.HandleFunc("/public/api/admin/variables/", f.handleGlobalVariables)
 	mux.HandleFunc("/public/api/admin/global-api-keys/", f.handleGlobalAPIKeys)
 	mux.HandleFunc("/public/api/plugins/", f.handlePlugins)
 	mux.HandleFunc("/public/api/futures/", f.handleFutures)
@@ -454,6 +470,17 @@ func (f *fakeDSS) handleUsers(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPut:
 		var body map[string]any
 		if !decodeBody(w, r, &body) {
+			return
+		}
+		// With no licence there is no fallback profile, and DSS cannot build
+		// its answer for a user whose profile the licence does not define. On
+		// a new DSS 15.2 that is the admin user itself, which arrives as
+		// DATA_SCIENTIST: any edit of it is a 500, one that changes nothing
+		// included. The instance carries on working otherwise.
+		if held, _ := u["userProfile"].(string); f.fallbackProfile == "" && !slices.Contains(f.licensedProfiles, held) {
+			writeErr(w, http.StatusInternalServerError, `Internal error, caused by: NullPointerException: `+
+				`Cannot read field "profile" because the return value of `+
+				`"com.dataiku.dip.server.services.licensing.LicenseEnforcementService.getUserProfileByNameOrFallback(String)" is null`)
 			return
 		}
 		if _, ok := body["userProperties"]; !ok {

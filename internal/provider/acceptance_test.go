@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 
@@ -1961,6 +1962,69 @@ resource "dataiku_user" "test" {
 `, login),
 				PlanOnly:    true,
 				ExpectError: regexp.MustCompile(`not licensed on this instance`),
+			},
+		},
+	})
+}
+
+// A new DSS 15 with no licence already holds a user whose profile it does not
+// define: admin, which arrives as DATA_SCIENTIST on an instance that defines
+// only NONE. Importing that user writes nothing, so the guard has nothing to
+// protect and must stay out of the way. It did not: the first import anyone
+// tries on a trial instance failed while planning. Found by pointing an
+// import block at every user on such an instance.
+func TestAccUserImportsAUserWhoseProfileTheInstanceDoesNotDefine(t *testing.T) {
+	fake := testAccSetup(t)
+	if fake == nil {
+		// Against a real instance this would have to import a user it did
+		// not create, and the end of the test would delete that user.
+		t.Skip("runs against the fake only: the only such user on a real instance is its own admin")
+	}
+	fake.fallbackProfile = ""
+	fake.licensedProfiles = []string{"NONE"}
+
+	login := randName(t, "usr")
+	fake.mu.Lock()
+	fake.users[login] = map[string]any{
+		"login": login, "displayName": "Arrived with the instance", "sourceType": "LOCAL",
+		"userProfile": "DATA_SCIENTIST", "enabled": true, "groups": []any{"administrators"},
+		"userProperties": map[string]any{},
+	}
+	fake.mu.Unlock()
+
+	config := func(displayName string) string {
+		return fmt.Sprintf(`
+resource "dataiku_user" "test" {
+  login        = %[1]q
+  display_name = %[2]q
+  user_profile = "DATA_SCIENTIST"
+  groups       = ["administrators"]
+}
+`, login, displayName)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:             config("Arrived with the instance"),
+				ResourceName:       "dataiku_user.test",
+				ImportState:        true,
+				ImportStateId:      login,
+				ImportStatePersist: true,
+			},
+			{
+				Config: config("Arrived with the instance"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			{
+				// Changing the user is another matter. DSS answers 500 to
+				// any edit of it, so the plan still has to say no.
+				Config:      config("Renamed"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`not\s+licensed\s+on\s+this\s+instance`),
 			},
 		},
 	})
