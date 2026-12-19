@@ -1,0 +1,37 @@
+{
+  "realm": "dss",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "dss",
+      "name": "Dataiku DSS",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dss-dev-client-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:${DSS_PORT:10000}/login/openid-redirect-uri/"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "kc_analyst",
+      "enabled": true,
+      "email": "kc_analyst@example.com",
+      "emailVerified": true,
+      "firstName": "Kay",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "kc-analyst-pw",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

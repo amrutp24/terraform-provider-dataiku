@@ -51,5 +51,35 @@ services:
       timeout: 5s
       retries: 10
 
+  # An OpenID Connect identity provider for
+  # TestAccSSOSettingsSignInThroughAnIdentityProvider, which configures single
+  # sign-on with dataiku_sso_settings and then signs in through it. Not started
+  # by default:
+  #
+  #   docker compose -f dev/docker-compose.yml --profile sso up -d
+  #
+  # The realm in dev/keycloak/dss-realm.json holds one client and one user,
+  # with made-up credentials that are good for nothing but this.
+  #
+  # A browser reaches Keycloak at localhost:8081 and DSS reaches it at
+  # keycloak:8080. KC_HOSTNAME pins the issuer to the first of those, so the
+  # tokens name the same issuer whichever way the request came in.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: ${KEYCLOAK_CONTAINER_NAME:-dss-test-keycloak}
+    profiles: ["sso"]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Read by the realm file, for the redirect address it allows.
+      DSS_PORT: ${DSS_PORT:-10000}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./keycloak/dss-realm.json:/opt/keycloak/data/import/dss-realm.json:ro
+
 volumes:
   dss-data:

@@ -111,11 +111,12 @@ project containerized execution was only ever actually run on a licensed
 instance. On an unlicensed image, treat
 `dataiku_container_image_build_config`, `dataiku_container_execution_config`
 and `dataiku_container_settings` as verified for the write and the read back,
-and nothing further. The same goes for `dataiku_sso_settings`,
-`dataiku_ldap_settings` and `dataiku_azure_ad_settings`: the settings are
-stored as written, and no sign-in through an identity provider has been run
-against them. Keep a local administrator account when you switch one on. The
-DSS login page stays at `/login/` for local accounts.
+and nothing further. The same goes for `dataiku_ldap_settings`,
+`dataiku_azure_ad_settings`, and the SAML and SPNEGO halves of
+`dataiku_sso_settings`: the settings are stored as written, and nothing has
+signed in through them. OpenID Connect is the exception, and has been signed
+in through for real. Keep a local administrator account when you switch any
+of these on. The DSS login page stays at `/login/` for local accounts.
 
 ## Trying it on an instance you already have
 
@@ -154,12 +155,14 @@ your own instance when `DATAIKU_HOST` and `DATAIKU_API_KEY` are set, through
 | `dataiku_global_api_key` | Full lifecycle on DSS 15 in Docker, including import, and each created key was used to authenticate. |
 | `dataiku_plugin` | Full lifecycle on DSS 15.2.0 in Docker: installed from the store and from git, updated, its code environment built, imported and deleted. Plugin settings and presets are not managed. |
 | `dataiku_global_variables` | Full lifecycle on DSS 15.2.0 in Docker, including import and putting the previous variables back. |
-| `dataiku_sso_settings`, `dataiku_ldap_settings`, `dataiku_azure_ad_settings` | The writes and read-backs on DSS 15.2.0 in Docker, including import, secrets and restoring on destroy. No identity provider or directory was behind them, so nobody has signed in through settings written this way. LDAP was stored and could not be switched on, which needs a licence. |
+| `dataiku_sso_settings` | The writes and read-backs on DSS 15.2.0 in Docker, including import, secrets and restoring on destroy. OpenID Connect was also run end to end: with the settings written by this resource and nothing else, a test playing the browser's part signed a user in through Keycloak 26.4, and a wrong client secret was turned away. SAML and SPNEGO were stored and not signed in through. |
+| `dataiku_ldap_settings`, `dataiku_azure_ad_settings` | The writes and read-backs only. No directory or tenant was behind them. LDAP was stored and could not be switched on, which needs a licence. |
 | All twelve data sources | Yes. |
 
 The most recent full run was on 2026-12-19 against DSS 15.2.0 in Docker with
 no licence installed: 57 acceptance tests passed, 14 were skipped and none
-failed. DSS 15.0.0 was last run on 2026-11-21, before `dataiku_plugin` and
+failed. The sign-in through Keycloak was run the same day and is not in that
+count, because it needs an identity provider running. DSS 15.0.0 was last run on 2026-11-21, before `dataiku_plugin` and
 everything after it existed, with 37 passed and none failed.
 What was skipped is the licence-gated scenario cases above, the connection
 test that wants a database, and the cases that only make sense against the

@@ -188,6 +188,41 @@ The other `DATAIKU_TEST_PG_*` variables (`_PORT`, `_DB`, `_USER`, `_PASSWORD`)
 default to what the compose service uses. Without `DATAIKU_TEST_PG_HOST` the
 test skips, so the suite stays runnable with no database.
 
+## Testing that single sign-on actually signs someone in
+
+The sign-on tests check that DSS stored the settings. One test goes further:
+it configures single sign-on with `dataiku_sso_settings` and then signs in
+through an identity provider, which is the difference between settings that
+are stored and settings that work.
+
+It needs an OpenID Connect identity provider, so there is a Keycloak behind a
+compose profile, with a realm that holds one client and one user:
+
+```bash
+docker compose -f dev/docker-compose.yml --profile sso up -d
+```
+
+Then tell the test where the realm is, as a browser reaches it and as DSS
+reaches it. They differ because DSS calls the token endpoint itself, from
+inside its container, where `localhost` is not Keycloak:
+
+```bash
+export DATAIKU_TEST_OIDC_ISSUER=http://localhost:8081/realms/dss
+export DATAIKU_TEST_OIDC_BACKCHANNEL=http://keycloak:8080/realms/dss
+make testacc
+```
+
+The test creates the DSS user, switches single sign-on on, signs in, checks
+that a wrong client secret is turned away, and puts the settings back. The
+other `DATAIKU_TEST_OIDC_*` variables (`_CLIENT_ID`, `_CLIENT_SECRET`,
+`_USERNAME`, `_PASSWORD`) default to what is in
+[`keycloak/dss-realm.json`](keycloak/dss-realm.json). Without
+`DATAIKU_TEST_OIDC_ISSUER` the test skips.
+
+The realm allows the redirect address for the port in `DSS_PORT`, read when
+Keycloak first starts. The test plays the browser's part itself, making the
+calls the DSS login page makes, so nothing has to be clicked.
+
 ## Reset or remove it
 
 ```bash

@@ -61,6 +61,10 @@ All notable changes to this provider are documented here. The format follows
   resources read the document again after every write, fail the apply when
   it is not what was sent, and put the previous settings back.
 
+- `dev/docker-compose.yml` has a Keycloak behind the `sso` profile, and an
+  acceptance test that configures OpenID Connect with `dataiku_sso_settings`
+  and signs in through it. It runs when `DATAIKU_TEST_OIDC_ISSUER` is set.
+
 - Switching LDAP on needs a licence that includes it. Without one DSS stores
   the settings while `enabled` is `false` and refuses `enabled = true`.
 
