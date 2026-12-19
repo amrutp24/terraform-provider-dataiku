@@ -243,31 +243,12 @@ func (f *fakeDSS) storeSignOnObject(key, object string, sent, stored map[string]
 	}
 }
 
-// signOnDocument returns a copy of one of the documents, for a test to look at.
-func (f *fakeDSS) signOnDocument(key string) map[string]any {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	encoded, _ := json.Marshal(f.generalSettings[key])
-	out := map[string]any{}
-	_ = json.Unmarshal(encoded, &out)
-	return out
-}
-
 // signOnSecret returns the plain text of the secret last written to a field,
 // which a real instance never gives back. at is "ssoSettings/openIDParams.clientSecret".
 func (f *fakeDSS) signOnSecret(at string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.signOnSecrets[at]
-}
-
-// setSignOnField changes one field behind Terraform's back, the way an
-// administrator would in the DSS interface.
-func (f *fakeDSS) setSignOnField(key string, at []string, value any) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	document, _ := f.generalSettings[key].(map[string]any)
-	setPath(document, at, value)
 }
 
 func (f *fakeDSS) signOnWriteCount() int {
@@ -327,19 +308,4 @@ func dropNullMembers(value any) any {
 	default:
 		return value
 	}
-}
-
-func (f *fakeDSS) globalVariablesDocument() map[string]any {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	encoded, _ := json.Marshal(f.globalVariables)
-	out := map[string]any{}
-	_ = json.Unmarshal(encoded, &out)
-	return out
-}
-
-func (f *fakeDSS) setGlobalVariables(variables map[string]any) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.globalVariables = variables
 }
