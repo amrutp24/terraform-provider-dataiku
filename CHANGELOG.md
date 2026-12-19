@@ -4,7 +4,7 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-19
 
 ### Added
 
@@ -42,6 +42,14 @@ All notable changes to this provider are documented here. The format follows
   `dataiku_global_api_keys` and `dataiku_plugins`. Each returns the ids
   `terraform import` takes, so an `import` block with `for_each` can adopt
   everything of a kind at once.
+
+### Fixed
+
+- `dataiku_user` refused to plan the import of a user whose profile the
+  instance's licence does not define, although an import writes nothing. On
+  DSS 15 with no licence that is the built-in `admin` user, so the first
+  import anyone tried on a trial instance failed. A plan that changes
+  nothing is no longer checked. A change to such a user is still refused.
 
 ### Notes
 
