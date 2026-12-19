@@ -35,6 +35,20 @@ type fakeDSS struct {
 	apiKeys       map[string]map[string]any
 	apiKeySecrets map[string]string
 
+	// plugins is what GET /plugins/ lists, by id, and pluginSettings each
+	// one's settings document. futures are the tasks DSS runs for installs,
+	// deletes and code environment builds.
+	plugins        map[string]map[string]any
+	pluginSettings map[string]map[string]any
+	futures        map[string]fakeFuture
+	futureSeq      int
+
+	// How often the provider asked for an update from the store and for a
+	// rebuild of a plugin's code environment. Neither leaves a trace a read
+	// can see, so the tests count the calls.
+	pluginStoreUpdates   int
+	pluginCodeEnvUpdates int
+
 	// unmodelledFieldDropped records whether an update ever wrote back a
 	// document that lost a field the provider does not model.
 	unmodelledFieldDropped bool
@@ -132,6 +146,14 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 		apiKeys:       map[string]map[string]any{},
 		apiKeySecrets: map[string]string{},
 
+		// A fresh instance is not empty: it ships with plugins of its own.
+		plugins: map[string]map[string]any{
+			"builtin-macros":    builtinPlugin("builtin-macros", "Built-in macros"),
+			"project-standards": builtinPlugin("project-standards", "Project Standards Built-In Checks"),
+		},
+		pluginSettings: map[string]map[string]any{},
+		futures:        map[string]fakeFuture{},
+
 		installedInterpreters: map[string]bool{
 			"PYTHON39": true, "PYTHON311": true, "PYTHON312": true,
 		},
@@ -172,6 +194,8 @@ func (f *fakeDSS) handler() http.Handler {
 	mux.HandleFunc("/public/api/admin/general-settings/", f.handleGeneralSettings)
 	mux.HandleFunc("/public/api/admin/licensing/status", f.handleLicensingStatus)
 	mux.HandleFunc("/public/api/admin/global-api-keys/", f.handleGlobalAPIKeys)
+	mux.HandleFunc("/public/api/plugins/", f.handlePlugins)
+	mux.HandleFunc("/public/api/futures/", f.handleFutures)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "unhandled "+r.Method+" "+r.URL.Path)
 	})
@@ -774,6 +798,11 @@ func sortedTags(v any) []any {
 
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// writeJSONBody writes a body after the caller has already set the status.
+func writeJSONBody(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 

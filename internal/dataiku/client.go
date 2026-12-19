@@ -215,6 +215,10 @@ func (c *Client) doWithRetries(ctx context.Context, method, path, endpoint strin
 		if err == nil && (resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests) {
 			return resp, nil
 		}
+		// Some reads can only be made once. See readOnce.
+		if err == nil && resp.StatusCode == http.StatusInternalServerError && isReadOnce(ctx) {
+			return resp, nil
+		}
 		if err != nil {
 			lastErr = fmt.Errorf("calling %s %s: %w", method, path, err)
 			// Giving up is the caller's decision, not a transient failure.
@@ -243,6 +247,23 @@ func (c *Client) doWithRetries(ctx context.Context, method, path, endpoint strin
 			return nil, fmt.Errorf("calling %s %s: %w", method, path, sleepErr)
 		}
 	}
+}
+
+type readOnceKey struct{}
+
+// readOnce marks a request whose 500 is an answer and not a fault, so it is
+// not repeated. Polling a future is the case: when the task behind it threw,
+// the poll answers 500 with the task's error, and DSS forgets the future as
+// soon as it has said so. A retry gets "No future by that id" in place of
+// the reason, which is how a git checkout that does not exist first showed up
+// here as a missing future.
+func readOnce(ctx context.Context) context.Context {
+	return context.WithValue(ctx, readOnceKey{}, true)
+}
+
+func isReadOnce(ctx context.Context) bool {
+	once, _ := ctx.Value(readOnceKey{}).(bool)
+	return once
 }
 
 func (c *Client) get(ctx context.Context, path string, query url.Values, out any) error {

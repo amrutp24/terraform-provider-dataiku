@@ -34,6 +34,7 @@ through the [DSS public REST API](https://doc.dataiku.com/dss/latest/publicapi/r
 | `dataiku_container_execution_config` | |
 | `dataiku_container_settings` | |
 | `dataiku_global_api_key` | |
+| `dataiku_plugin` | |
 
 ## Try it without a Dataiku instance
 
@@ -92,7 +93,7 @@ want to see each one.
 Verified on 2026-11-21 against instances this script had just started, with no
 licence installed: DSS 15.2.0, which is what `dataiku/dss:latest` pulls today,
 and DSS 15.0.0. On both the public API answers and the acceptance suite
-passes, 37 tests and none failing. Two things are skipped there because the
+passes with nothing failing. Two things are skipped there because the
 licence does not cover them. Scenario temporal triggers are rejected with
 "Triggers of type temporal are not available in your license", and custom
 Python scenarios need a licence with advanced scenario steps. A
@@ -143,13 +144,15 @@ your own instance when `DATAIKU_HOST` and `DATAIKU_API_KEY` are set, through
 | `dataiku_scenario` | Custom Python scenarios, yes. Temporal triggers need a licence that covers them and were not exercised. |
 | `dataiku_container_image_build_config`, `_execution_config`, `dataiku_container_settings` | The writes and read-backs, yes. The execution they configure is licence-gated, and was run end to end once, on a licensed GCP instance: cluster and registry through a base image build to a recipe pod reaching `DONE`. |
 | `dataiku_global_api_key` | Full lifecycle on DSS 15 in Docker, including import, and each created key was used to authenticate. |
+| `dataiku_plugin` | Full lifecycle on DSS 15.2.0 in Docker: installed from the store and from git, updated, its code environment built, imported and deleted. Plugin settings and presets are not managed. |
 | All six data sources | Yes. |
 
-The most recent full runs were on 2026-11-21 against DSS 15.2.0 and DSS 15.0.0
-in Docker with no licence installed: 37 passed and none failed on each. What
-was skipped is the licence-gated scenario cases above, the connection test
-that wants a database, and the cases that only make sense against the fake.
-Nothing older than DSS 15 has been tried.
+The most recent full run was on 2026-11-30 against DSS 15.2.0 in Docker with
+no licence installed: 46 passed and none failed. DSS 15.0.0 was last run on
+2026-11-21, before `dataiku_plugin` existed, with 37 passed and none failed.
+What was skipped is the licence-gated scenario cases above, the connection
+test that wants a database, and the cases that only make sense against the
+fake. Nothing older than DSS 15 has been tried.
 
 ## Usage
 
