@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Plugins and the futures they run on, as DSS 15.2 was measured to behave.
@@ -52,6 +53,9 @@ var fakeGitPluginIDs = map[string]string{
 type fakeFuture struct {
 	result  map[string]any
 	failure map[string]any
+	// readyAt is when the work is over. Until then the task answers as
+	// running, with nothing in it.
+	readyAt time.Time
 }
 
 func builtinPlugin(id, label string) map[string]any {
@@ -124,6 +128,13 @@ func (f *fakeDSS) handleFutures(w http.ResponseWriter, r *http.Request) {
 		writeJSONBody(w, task.failure)
 		return
 	}
+	if time.Now().Before(task.readyAt) {
+		writeJSON(w, map[string]any{
+			"jobId": id, "hasResult": false, "aborted": false, "alive": true, "unknown": false, "abortable": true,
+		})
+		return
+	}
+	f.futuresCollected++
 	writeJSON(w, finishedFuture(task.result))
 }
 

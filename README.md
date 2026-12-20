@@ -33,12 +33,13 @@ through the [DSS public REST API](https://doc.dataiku.com/dss/latest/publicapi/r
 | `dataiku_container_image_build_config` | `dataiku_code_envs` |
 | `dataiku_container_execution_config` | `dataiku_global_api_keys` |
 | `dataiku_container_settings` | `dataiku_plugins` |
-| `dataiku_global_api_key` | |
+| `dataiku_global_api_key` | `dataiku_clusters` |
 | `dataiku_plugin` | |
 | `dataiku_global_variables` | |
 | `dataiku_sso_settings` | |
 | `dataiku_ldap_settings` | |
 | `dataiku_azure_ad_settings` | |
+| `dataiku_cluster` | |
 
 ## Try it without a Dataiku instance
 

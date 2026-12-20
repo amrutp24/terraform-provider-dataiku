@@ -162,6 +162,53 @@ func nullFields(document map[string]any) []string {
 	return out
 }
 
+// copyDocument copies a decoded JSON document, so that one copy can be edited
+// while the other is kept.
+func copyDocument(document map[string]any) map[string]any {
+	out := make(map[string]any, len(document))
+	for key, value := range document {
+		out[key] = copyValue(value)
+	}
+	return out
+}
+
+func copyValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return copyDocument(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = copyValue(item)
+		}
+		return out
+	default:
+		return value
+	}
+}
+
+// deletePathAndEmptyParents removes a field, and then every object on the way
+// to it that the removal left empty. It is how the fields one argument holds
+// are taken out of a document another argument reports: an object that was
+// there only to hold them should not be reported either.
+func deletePathAndEmptyParents(document map[string]any, keys []string) {
+	if len(keys) == 0 {
+		return
+	}
+	if len(keys) == 1 {
+		delete(document, keys[0])
+		return
+	}
+	inner, ok := document[keys[0]].(map[string]any)
+	if !ok {
+		return
+	}
+	deletePathAndEmptyParents(inner, keys[1:])
+	if len(inner) == 0 {
+		delete(document, keys[0])
+	}
+}
+
 func sortedKeys(object map[string]any) []string {
 	keys := make([]string, 0, len(object))
 	for key := range object {

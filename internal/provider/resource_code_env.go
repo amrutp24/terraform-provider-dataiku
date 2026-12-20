@@ -254,22 +254,27 @@ func (r *codeEnvResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 
 	r.installPackages(ctx, &plan, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	installFailed := resp.Diagnostics.HasError()
 
 	found, diags := r.readInto(ctx, lang, name, &plan)
 	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	if diags.HasError() {
 		return
 	}
 	if !found {
-		resp.Diagnostics.AddError(
-			"Dataiku code environment disappeared after creation",
-			fmt.Sprintf("The code environment %q was created but could not be read back.", name),
-		)
+		if !installFailed {
+			resp.Diagnostics.AddError(
+				"Dataiku code environment disappeared after creation",
+				fmt.Sprintf("The code environment %q was created but could not be read back.", name),
+			)
+		}
 		return
 	}
+
+	// An install that failed still leaves the environment on the instance.
+	// Recording it beside the error has Terraform replace it on the next
+	// apply. Left out of the state, the next apply would try to create it
+	// again and collide with it.
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -454,6 +459,22 @@ func (r *codeEnvResource) applySettings(ctx context.Context, plan *codeEnvResour
 	})
 }
 
+// codeEnvBuildMessages lists what DSS said about a build, one line each.
+func codeEnvBuildMessages(messages map[string]any) string {
+	var lines []string
+	items, _ := messages["messages"].([]any)
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if text, _ := item["message"].(string); text != "" {
+			lines = append(lines, "  "+text)
+		}
+	}
+	if len(lines) == 0 {
+		return "  (no message)"
+	}
+	return strings.Join(lines, "\n")
+}
+
 // installPackages asks DSS to resolve and install the environment's packages.
 func (r *codeEnvResource) installPackages(ctx context.Context, plan *codeEnvResourceModel, diags *diag.Diagnostics) {
 	if !plan.InstallPackagesOnChange.ValueBool() {
@@ -480,7 +501,9 @@ func (r *codeEnvResource) installPackages(ctx context.Context, plan *codeEnvReso
 		if failed, _ := messages["error"].(bool); failed {
 			diags.AddError(
 				"Dataiku could not build the code environment",
-				fmt.Sprintf("Building code environment %q reported errors: %v", name, messages["messages"]),
+				fmt.Sprintf("Building code environment %q failed. DSS reported:\n\n%s\n\n"+
+					"The full output is in the environment's logs in DSS, under Administration > Code Envs.",
+					name, codeEnvBuildMessages(messages)),
 			)
 			return
 		}

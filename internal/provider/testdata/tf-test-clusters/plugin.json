@@ -1,0 +1,12 @@
+{
+    "id": "tf-test-clusters",
+    "version": "0.0.1",
+    "meta": {
+        "label": "Terraform provider test clusters",
+        "description": "A cluster type that starts and stops without touching anything, for testing the cluster lifecycle.",
+        "author": "terraform-provider-dataiku",
+        "icon": "icon-puzzle-piece",
+        "licenseInfo": "Apache Software License",
+        "tags": ["Test"]
+    }
+}

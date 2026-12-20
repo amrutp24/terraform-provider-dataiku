@@ -29,6 +29,10 @@ type Client struct {
 	apiKey     string
 	userAgent  string
 	http       *http.Client
+	// long carries the few requests that block for as long as the work
+	// behind them takes. It has no timeout of its own: the request's context
+	// bounds it.
+	long       *http.Client
 	maxRetries int
 }
 
@@ -114,6 +118,7 @@ func NewClient(cfg Config) (*Client, error) {
 		apiKey:     cfg.APIKey,
 		userAgent:  ua,
 		http:       &http.Client{Timeout: timeout, Transport: transport},
+		long:       &http.Client{Transport: transport},
 		maxRetries: retries,
 	}, nil
 }
@@ -211,7 +216,11 @@ func (c *Client) doWithRetries(ctx context.Context, method, path, endpoint strin
 			req.Header.Set("Content-Type", "application/json")
 		}
 
-		resp, err := c.http.Do(req)
+		client := c.http
+		if isLongRunning(ctx) {
+			client = c.long
+		}
+		resp, err := client.Do(req)
 		if err == nil && (resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests) {
 			return resp, nil
 		}
