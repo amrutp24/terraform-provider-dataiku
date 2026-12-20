@@ -82,6 +82,19 @@ func checkPluginGone(_ *terraform.State) error {
 	return nil
 }
 
+// assertPluginGone is for after resource.Test returns, in a test that ends on
+// a create that fails at the build. The plugin is installed by then, and the
+// destroy at the end of the test removes it only if the create recorded it
+// first. CheckDestroy cannot tell whether it did: the test framework skips
+// CheckDestroy when nothing is in state, which is what a create that recorded
+// nothing leaves behind.
+func assertPluginGone(t *testing.T) {
+	t.Helper()
+	if err := checkPluginGone(nil); err != nil {
+		t.Errorf("after a create that failed at the build: %s", err)
+	}
+}
+
 // checkPluginHasOneCodeEnv is the assertion that the environment in state is
 // real, is the one the plugin uses, and is the only one.
 func checkPluginHasOneCodeEnv(resourceName string) resource.TestCheckFunc {
@@ -257,6 +270,8 @@ resource "dataiku_plugin" "test" {
 			},
 		},
 	})
+
+	assertPluginGone(t)
 }
 
 func TestAccPluginFromGit(t *testing.T) {
@@ -470,6 +485,10 @@ resource "dataiku_plugin" "test" {
 			},
 		},
 	})
+
+	// The plugin is installed and has no environment. It has to be in state
+	// all the same, or nothing removes it.
+	assertPluginGone(t)
 }
 
 // Reading the settings of a plugin that is not installed answers 403 and
