@@ -42,12 +42,36 @@ func testAccGKEConnection() string {
     }`, strings.Join(fields, ", "))
 }
 
+// testAccGKEPluginConfig installs Dataiku's GKE plugin for a test and names
+// it in local.gke_plugin.
+//
+// An instance that has the plugin already keeps it: the tests then use it as
+// it is, and do not uninstall it at the end from under whatever else there
+// depends on it.
 func testAccGKEPluginConfig(t *testing.T) string {
 	t.Helper()
+	client, err := testAccAdminClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, installed, err := client.GetPlugin(context.Background(), testAccGKEPlugin); err != nil {
+		t.Fatal(err)
+	} else if installed {
+		t.Logf("plugin %s is already installed and is left as it is", testAccGKEPlugin)
+		return fmt.Sprintf(`
+locals {
+  gke_plugin = %q
+}
+`, testAccGKEPlugin)
+	}
 	return fmt.Sprintf(`
 resource "dataiku_plugin" "gke" {
   plugin_id          = %q
   python_interpreter = %q
+}
+
+locals {
+  gke_plugin = dataiku_plugin.gke.plugin_id
 }
 `, testAccGKEPlugin, testAccPythonInterpreter(t))
 }
@@ -104,7 +128,7 @@ func TestAccClusterAttachesToGKE(t *testing.T) {
 		return testAccGKEPluginConfig(t) + fmt.Sprintf(`
 resource "dataiku_cluster" "test" {
   name = %q
-  type = "pycluster_${dataiku_plugin.gke.plugin_id}_attach-gke-cluster"
+  type = "pycluster_${local.gke_plugin}_attach-gke-cluster"
 
   config_json = jsonencode({
     connectionInfo = %s
@@ -170,11 +194,16 @@ func TestAccClusterCreatesAGKECluster(t *testing.T) {
 	if account := os.Getenv("DATAIKU_TEST_GKE_NODE_SERVICE_ACCOUNT"); account != "" {
 		nodeAccount = fmt.Sprintf("serviceAccount = %q", account)
 	}
+	// A project short on quota for one machine family can name another.
+	machineType := os.Getenv("DATAIKU_TEST_GKE_MACHINE_TYPE")
+	if machineType == "" {
+		machineType = "e2-standard-4"
+	}
 	config := func(usableByAll bool) string {
 		return testAccGKEPluginConfig(t) + fmt.Sprintf(`
 resource "dataiku_cluster" "test" {
   name = %q
-  type = "pycluster_${dataiku_plugin.gke.plugin_id}_create-gke-cluster"
+  type = "pycluster_${local.gke_plugin}_create-gke-cluster"
 
   config_json = jsonencode({
     connectionInfo = %s
@@ -187,10 +216,15 @@ resource "dataiku_cluster" "test" {
     nodePools = [{
       mode = "INLINE"
       inlinedConfig = {
-        machineType        = "e2-standard-4"
+        machineType        = %q
         numNodes           = 1
         serviceAccountType = "custom"
         %s
+
+        # A small standard disk: the plugin's default counts against SSD
+        # quota, which a small project runs out of first.
+        diskType   = "pd-standard"
+        diskSizeGb = 50
       }
       inlinedPluginConfig = {}
     }]
@@ -199,7 +233,7 @@ resource "dataiku_cluster" "test" {
   usable_by_all = %t
   started       = true
 }
-`, name, testAccGKEConnection(), nodeAccount, usableByAll)
+`, name, testAccGKEConnection(), machineType, nodeAccount, usableByAll)
 	}
 
 	gone := func(_ *terraform.State) error {

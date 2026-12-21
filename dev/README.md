@@ -238,7 +238,8 @@ The plugin binds `cluster-admin` to that account the first time a cluster
 starts, and `roles/container.developer` is not allowed to.
 
 The plugin's code environment builds on Python 3.12, although its descriptor
-stops at 3.11.
+stops at 3.11. Both tests install the plugin and remove it afterwards. On an
+instance that has it already they use it as it is and leave it there.
 
 Attaching to a cluster that exists creates nothing in Google Cloud:
 
@@ -256,8 +257,12 @@ act as the node service account (`roles/iam.serviceAccountUser` on it):
 ```bash
 export DATAIKU_TEST_GKE_CREATE=1
 export DATAIKU_TEST_GKE_NODE_SERVICE_ACCOUNT=nodes@my-project.iam.gserviceaccount.com
+export DATAIKU_TEST_GKE_MACHINE_TYPE=n2-standard-2    # e2-standard-4 when unset
 go test ./internal/provider/ -run TestAccClusterCreatesAGKECluster -v -timeout 60m
 ```
+
+The node gets a 50 GB standard disk and goes on the project's default
+network.
 
 When it fails it leaves the cluster where it is, because deleting the DSS
 cluster would not stop it. Stop it in DSS, or find it with

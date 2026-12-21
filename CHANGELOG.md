@@ -32,7 +32,11 @@ All notable changes to this provider are documented here. The format follows
 - `examples/workload-profiles`, a configuration that attaches a GKE cluster
   and defines an execution configuration for each shape of workload,
   ordinary, CPU-heavy and memory-heavy, with a code environment built for all
-  of them.
+  of them. It was applied to a real cluster and a recipe was run under each
+  profile: the CPU-heavy one brought up a node in the CPU pool and ran there,
+  the memory-heavy one ran on a 32 GB node. Its README has what that took,
+  including a fault in the DSS 15.2.0 base image that stops every pod, and
+  why a node pool that scales from zero can fail to scale back.
 
 ### Fixed
 
@@ -99,6 +103,16 @@ All notable changes to this provider are documented here. The format follows
   installed, and the instance's service account needs
   `roles/container.admin`. `roles/container.developer` is not enough, because
   attaching creates a cluster role binding.
+
+- A node selector, toleration or affinity written into
+  `dataiku_container_execution_config` is stored by DSS 15.2.0 and does not
+  reach the pod of a recipe. What reaches it is the CPU and memory the
+  configuration requests, so that is what decides where the pod runs.
+  `examples/workload-profiles` is built on that.
+
+- DSS 15.2.0 with no licence installed ran recipes in pods on GKE. The README
+  used to call containerized execution licence-gated, which that instance
+  did not bear out.
 
 ## [0.10.0] - 2026-12-19
 
