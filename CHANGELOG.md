@@ -33,8 +33,8 @@ All notable changes to this provider are documented here. The format follows
   and defines an execution configuration for each shape of workload,
   ordinary, CPU-heavy and memory-heavy, with a code environment built for all
   of them. It was applied to a real cluster and a recipe was run under each
-  profile: the CPU-heavy one brought up a node in the CPU pool and ran there,
-  the memory-heavy one ran on a 32 GB node. Its README has what that took,
+  profile: the CPU-heavy and the memory-heavy one each brought up a node in
+  their own pool and ran there. Its README has what that took,
   including a fault in the DSS 15.2.0 base image that stops every pod, and
   why a node pool that scales from zero can fail to scale back.
 
