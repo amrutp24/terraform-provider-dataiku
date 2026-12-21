@@ -1,0 +1,17 @@
+{
+    "meta": {
+        "label": "Test cluster",
+        "description": "Starts and stops without touching anything",
+        "icon": "icon-puzzle-piece"
+    },
+    "architecture": "KUBERNETES",
+    "params": [
+        {"name": "kubeConfigPath", "label": "Kubeconfig path", "type": "STRING", "mandatory": true},
+        {"name": "context", "label": "Context", "type": "STRING", "mandatory": false},
+        {"name": "token", "label": "Token", "type": "PASSWORD", "mandatory": false},
+        {"name": "startSeconds", "label": "Seconds a start takes", "type": "INT", "defaultValue": 0},
+        {"name": "failStart", "label": "Fail on start", "type": "BOOLEAN", "defaultValue": false},
+        {"name": "failStop", "label": "Fail on stop", "type": "BOOLEAN", "defaultValue": false},
+        {"name": "foundByName", "label": "Stop only under the name it was started as", "type": "BOOLEAN", "defaultValue": false}
+    ]
+}

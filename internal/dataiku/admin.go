@@ -250,15 +250,26 @@ func (c *Client) UpdateCodeEnv(ctx context.Context, lang, name string, mutate fu
 	return c.put(ctx, codeEnvPath(lang, name), nil, current, nil)
 }
 
-// UpdateCodeEnvPackages resolves and installs the environment's packages. This
-// is the slow call: DSS runs pip or conda, so it needs network access on the
-// instance and can take minutes.
+// UpdateCodeEnvPackages resolves and installs the environment's packages, and
+// builds and pushes its container images when it is built for any container
+// configuration. DSS runs pip or conda and then docker, so it needs network
+// access on the instance and takes minutes.
+//
+// Asked plainly, DSS holds the request open until all of that is done, which
+// the per-request timeout cuts short. So it is asked not to wait: DSS answers
+// at once with a task, and the task is polled. The result is the same
+// document either way, with a failed build reported inside it.
 func (c *Client) UpdateCodeEnvPackages(ctx context.Context, lang, name string) (map[string]any, error) {
-	out := map[string]any{}
-	if err := c.post(ctx, codeEnvPath(lang, name)+"/packages", nil, nil, &out); err != nil {
+	started := map[string]any{}
+	query := url.Values{"wait": {"false"}}
+	if err := c.post(ctx, codeEnvPath(lang, name)+"/packages", query, nil, &started); err != nil {
 		return nil, err
 	}
-	return out, nil
+	// An answer that is not a task is the result itself.
+	if _, isTask := started["hasResult"]; !isTask {
+		return started, nil
+	}
+	return c.waitForFuture(ctx, started, "installing the packages of code environment "+name)
 }
 
 // DeleteCodeEnv removes a code environment.

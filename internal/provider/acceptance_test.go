@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -1143,6 +1144,102 @@ resource "dataiku_code_env" "broken" {
 			},
 		},
 	})
+}
+
+// A package install lasts as long as pip and, for an environment built for
+// containers, docker take: over a minute for one image on a real instance.
+// It has to outlast the timeout on a single request.
+func TestAccCodeEnvBuildOutlastsTheRequestTimeout(t *testing.T) {
+	fake := testAccSetup(t)
+	if fake == nil {
+		t.Skip("runs against the fake only: it needs a build of a known length")
+	}
+	fake.codeEnvBuildTime = 2500 * time.Millisecond
+	name := randName(t, "env")
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+provider "dataiku" {
+  timeout_seconds = 1
+}
+
+resource "dataiku_code_env" "slow" {
+  name               = %[1]q
+  lang               = "PYTHON"
+  python_interpreter = "PYTHON39"
+  packages           = "scikit-learn==1.5.0"
+}
+`, name),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("dataiku_code_env.slow", "id", "PYTHON/"+name),
+					func(*terraform.State) error {
+						fake.mu.Lock()
+						defer fake.mu.Unlock()
+						if got := fake.packageInstalls["PYTHON/"+name]; got != 1 {
+							return fmt.Errorf("the packages were installed %d times, want once", got)
+						}
+						if fake.futuresCollected != 1 {
+							return fmt.Errorf("the result of the install was read %d times, want once: "+
+								"a build nobody waited for can fail unseen", fake.futuresCollected)
+						}
+						return nil
+					},
+				),
+			},
+		},
+	})
+}
+
+// A package pip cannot install fails the build, and DSS reports that inside
+// an answer that looks like a success. The environment exists by then, so it
+// has to be in the state for the next apply to replace it.
+func TestAccCodeEnvPackageInstallFailureIsReported(t *testing.T) {
+	testAccSetup(t)
+	name := randName(t, "env")
+	interpreter := testAccPythonInterpreter(t)
+	client, err := testAccAdminClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config := func(packages string) string {
+		return fmt.Sprintf(`
+resource "dataiku_code_env" "test" {
+  name               = %[1]q
+  lang               = "PYTHON"
+  python_interpreter = %[2]q
+  packages           = %[3]q
+}
+`, name, interpreter, packages)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      config("thispackagedoesnotexist-xyz==9.9.9"),
+				ExpectError: regexp.MustCompile(`(?s)could not build the code\s+environment.*Failed to install pip\s+packages`),
+			},
+			{
+				// The same environment, with packages that install. It can
+				// only be applied if the failed one was recorded: otherwise
+				// this collides with what the first step left behind.
+				Config: config(""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("dataiku_code_env.test", "id", "PYTHON/"+name),
+					resource.TestCheckResourceAttr("dataiku_code_env.test", "packages", ""),
+				),
+			},
+		},
+	})
+
+	// Nothing is left on the instance once the test has destroyed it.
+	if _, err := client.GetCodeEnv(context.Background(), "PYTHON", name); err == nil {
+		t.Errorf("code environment %s is still on the instance", name)
+	}
 }
 
 func TestAccCodeEnv(t *testing.T) {

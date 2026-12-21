@@ -1,0 +1,144 @@
+{
+  "containerSettings": {
+    "autoRebuildCDEImageOnPluginChange": true,
+    "automaticRebuildOfOutdatedContainerImages": true,
+    "buildConfigs": [],
+    "cdeEnabled": true,
+    "cdePluginSupport": true,
+    "defaultWebappsDockerExposition": {
+      "params": {
+        "allInterfaces": false
+      },
+      "type": "docker_direct"
+    },
+    "defaultWebappsK8SExposition": {
+      "params": {
+        "serviceAnnotations": [],
+        "useService": false
+      },
+      "type": "port_forward"
+    },
+    "executionConfigs": [],
+    "executionConfigsGenericOverrides": {
+      "createNamespace": false,
+      "customSHMValueMB": -1,
+      "enableCustomSHM": false,
+      "ensureNamespaceCompliance": false,
+      "hostPathVolumes": [],
+      "kubernetesResources": {
+        "cpuLimit": -1.0,
+        "cpuRequest": -1.0,
+        "customLimits": [],
+        "customRequests": [],
+        "memLimitMB": -1,
+        "memRequestMB": -1
+      },
+      "namespaceLabels": [],
+      "noImplicitK8sClusterAndNoDefaultClusterId": false,
+      "properties": []
+    },
+    "maximumConcurrentImageBuilds": 5
+  },
+  "hadoopSettings": {
+    "extraConf": [],
+    "kerberosLoginEnabled": false,
+    "validationKernelsExtraEnv": []
+  },
+  "hiveSettings": {
+    "addCompressionCommands": false,
+    "addWriteACLOnDataUsabilityACL": false,
+    "additionalUserToGrantAccessToWhenImpersonating": "hive",
+    "canChart": false,
+    "configForHiveRuntime": "default",
+    "connectionProperties": [],
+    "enabled": true,
+    "engineCreationSettings": {
+      "executionEngine": "HIVESERVER2"
+    },
+    "executionConfigs": [],
+    "executionConfigsGenericOverrides": [],
+    "hiveServer2Host": "127.0.0.1",
+    "hiveServer2Port": 10000,
+    "overrideDatabaseInLocalMetastore": false,
+    "preCreateManagedDatasetFolderBeforeMetastoreSyncForHS2Recipes": true,
+    "preCreateManagedDatasetFolderBeforeMetastoreSyncForMUSHS2Recipes": false,
+    "useURL": false
+  },
+  "impalaSettings": {
+    "additionalUserToGrantAccessToWhenImpersonating": "impala",
+    "authBehavior": "KERBEROS_FALLBACK_NOAUTH",
+    "connectionProperties": [],
+    "credentialsMode": "GLOBAL",
+    "datanodes": [],
+    "enabled": false,
+    "engineCreationSettings": {
+      "streamMode": true
+    },
+    "isSelfSigned": false,
+    "port": 21050,
+    "preCreateManagedDatasetFolderBeforeMetastoreSyncForDirectWriteRecipes": true,
+    "useSimbaDriver": false,
+    "useSsl": false,
+    "useURL": false
+  },
+  "overrideContainerSettings": {
+    "defaultWebappsK8SExposition": false,
+    "enabled": false,
+    "properties": false
+  },
+  "overrideHadoopSettings": {
+    "kerberosAuth": false,
+    "properties": false,
+    "validationKernelsExtraEnv": false
+  },
+  "overrideHiveSettings": {
+    "addWriteACLOnDataUsabilityACL": false,
+    "additionalUserToGrantAccessToWhenImpersonating": false,
+    "canChart": false,
+    "configForHiveRuntime": false,
+    "enabled": false,
+    "engineCreationSettings": false,
+    "jdbc": false,
+    "overrideDatabaseInLocalMetastore": false,
+    "preCreateManagedDatasetFolderBeforeMetastoreSyncForHS2Recipes": false,
+    "preCreateManagedDatasetFolderBeforeMetastoreSyncForMUSHS2Recipes": false,
+    "properties": false,
+    "queryAlterations": false
+  },
+  "overrideImpalaSettings": {
+    "additionalUserToGrantAccessToWhenImpersonating": false,
+    "enabled": false,
+    "engineCreationSettings": false,
+    "jdbc": false,
+    "preCreateManagedDatasetFolderBeforeMetastoreSyncForDirectWriteRecipes": false
+  },
+  "overrideSparkSettings": {
+    "configForInteractive": false,
+    "configForJupyter": false,
+    "configForSEK": false,
+    "enabled": false,
+    "engineCreationSettings": false,
+    "environmentVariables": false,
+    "interactiveExecutionEngine": false,
+    "jdbc": false,
+    "properties": false,
+    "yarnCluster": false
+  },
+  "sparkSettings": {
+    "additionalSparkSubmitJars": [],
+    "buildConfigs": [],
+    "configForInteractive": "default",
+    "configForJupyter": "default",
+    "configForSEK": "default",
+    "engineCreationSettings": {
+      "executionEngine": "SPARK_SUBMIT",
+      "useGlobalMetastore": false
+    },
+    "environmentVariables": [],
+    "executionConfigs": [],
+    "executionConfigsGenericOverrides": [],
+    "sparkEnabled": false,
+    "useNativeProcessors": false,
+    "yarnClusterSettings": {}
+  }
+}

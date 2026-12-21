@@ -4,6 +4,119 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `dataiku_cluster`, which defines a cluster under Administration > Clusters
+  and, for a cluster type that a plugin provides, starts and stops it.
+
+  A `manual` cluster is settings and nothing else: `settings_json` points DSS
+  at a kubeconfig and a context. Any other type comes from a plugin, such as
+  the attach and create types of the EKS, GKE and AKS plugins. It takes the
+  plugin's parameters in `config_json`, with the ones to keep out of plan
+  output in `secret_config_json`, and `started` says whether it should be
+  running. Left out, Terraform defines the cluster and leaves starting and
+  stopping it to scenarios and people.
+
+  `settings_json` manages only the fields it names, like the sign-on
+  resources. The parameters are managed as a whole.
+
+  A `manual` cluster is renamed in place. A cluster of a plugin type is
+  replaced when its name changes, because DSS stops it under the name it has
+  at that moment and the GKE plugin looks for the cluster it created by that
+  name.
+
+- `dataiku_clusters`, which lists the clusters with the ids to import by.
+
+- `examples/workload-profiles`, a configuration that attaches a GKE cluster
+  and defines an execution configuration for each shape of workload,
+  ordinary, CPU-heavy and memory-heavy, with a code environment built for all
+  of them. It was applied to a real cluster and a recipe was run under each
+  profile: the CPU-heavy and the memory-heavy one each brought up a node in
+  their own pool and ran there. Its README has what that took,
+  including a fault in the DSS 15.2.0 base image that stops every pod, and
+  why a node pool that scales from zero can fail to scale back.
+
+### Fixed
+
+- `dataiku_code_env` no longer fails when installing the packages takes
+  longer than `timeout_seconds`, 60 by default. The install was one request
+  held open until DSS finished, and an environment built for container
+  configurations also builds and pushes an image in that time, which took 65
+  seconds for a single small image on a real instance. The provider now
+  starts the install as a task and polls it.
+
+- A `dataiku_code_env` whose package install fails during create is recorded
+  in the state, so the next apply replaces it. It used to be left on the
+  instance and out of the state, and the next apply failed because the name
+  was taken.
+
+- The error for a failed package install lists what DSS reported, one message
+  a line.
+
+### Notes
+
+- What DSS 15.2.0 does with a cluster through the API is not always what one
+  would expect, and `dataiku_cluster` is written around it:
+
+  - A cluster that does not exist answers 403, not 404. The provider checks
+    the list to tell a missing cluster from a refusal.
+  - Creating a cluster whose name is taken succeeds and makes a second one
+    under an id with a suffix. The provider refuses instead.
+  - Stopping a cluster also deletes it unless the request says otherwise.
+    The provider always keeps the definition.
+  - Deleting a running cluster does not stop it, so whatever its plugin
+    created is left running with nothing that knows about it. A destroy
+    stops the cluster first, and leaves it in place when the stop fails.
+  - The parameters of a running cluster cannot be changed. The provider
+    stops it, writes them and starts it again.
+  - A field DSS does not recognise is dropped with a success answer. The
+    provider reads the cluster back after every write and fails the apply
+    naming the field. On an update it puts the previous document back.
+
+- A plugin parameter declared as a preset, such as `connectionInfo` and
+  `nodePools` in the EKS and GKE plugins, is stored as
+  `{ mode = "INLINE", inlinedConfig = { ... }, inlinedPluginConfig = {} }`.
+  Written flat, DSS keeps it as written and hands the plugin an empty object:
+  a connection falls back to the project and zone of the DSS host, and a node
+  pool is created with the plugin's defaults. Nothing reports it, and the
+  provider cannot tell, because only the plugin knows which of its parameters
+  are presets. The `config_json` documentation and the examples show the
+  shape.
+
+- Starting a cluster blocks until its plugin is done, which for a type that
+  creates a cluster is as long as the cloud provider takes, and nothing DSS
+  reports says a start is under way. The provider waits up to an hour. If a
+  load balancer in front of DSS closes the connection in the meantime, it
+  keeps checking until the cluster is running, and never sends the start a
+  second time: DSS would run both.
+
+- Starting and stopping were run on DSS 15.2.0 with a cluster type made for
+  the tests, which goes through the same calls and touches nothing. A GKE
+  cluster was also attached through Dataiku's GKE plugin, stopped and started
+  again, and a recipe was run on it in a pod. Another was created through
+  the plugin's other type: DSS built a one-node cluster in about six minutes,
+  a change to who may use it left it running, and destroying the resource
+  deleted it from Google Cloud. No EKS or AKS cluster has been attached or
+  created.
+
+- The GKE plugin needs more than the plugin: DSS has to run on a Compute
+  Engine instance, with `gcloud`, `kubectl` and `gke-gcloud-auth-plugin`
+  installed, and the instance's service account needs
+  `roles/container.admin`. `roles/container.developer` is not enough, because
+  attaching creates a cluster role binding.
+
+- A node selector, toleration or affinity written into
+  `dataiku_container_execution_config` is stored by DSS 15.2.0 and does not
+  reach the pod of a recipe. What reaches it is the CPU and memory the
+  configuration requests, so that is what decides where the pod runs.
+  `examples/workload-profiles` is built on that.
+
+- DSS 15.2.0 with no licence installed ran recipes in pods on GKE. The README
+  used to call containerized execution licence-gated, which that instance
+  did not bear out.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

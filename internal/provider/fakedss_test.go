@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 )
@@ -62,6 +63,13 @@ type fakeDSS struct {
 	// failedCodeEnvs maps an environment DSS accepted but could not build to
 	// its build log.
 	failedCodeEnvs map[string]string
+	// codeEnvBuildTime is how long a package install takes. DSS spends it in
+	// pip and, for an environment built for containers, in docker.
+	codeEnvBuildTime time.Duration
+	// packageInstalls counts the installs asked for, by environment, and
+	// futuresCollected the tasks whose result somebody came back for.
+	packageInstalls  map[string]int
+	futuresCollected int
 
 	// licensedProfiles is what /admin/licensing/status reports. A real
 	// instance accepts only these as a user's profile, and corrupts itself
@@ -87,6 +95,8 @@ type fakeDSS struct {
 	signOnSecrets map[string]string
 
 	globalVariables map[string]any
+
+	clusters *fakeClusters
 }
 
 // containerConfigKnownFields is what this pretend DSS understands in a
@@ -166,7 +176,8 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 		installedInterpreters: map[string]bool{
 			"PYTHON39": true, "PYTHON311": true, "PYTHON312": true,
 		},
-		failedCodeEnvs: map[string]string{},
+		failedCodeEnvs:  map[string]string{},
+		packageInstalls: map[string]int{},
 		// A licensed instance defines several. The tests take the first of
 		// these as their profile, so the fake offers more than one.
 		licensedProfiles: []string{"DESIGNER", "READER", "NONE"},
@@ -174,6 +185,7 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 
 		signOnSecrets:   map[string]string{},
 		globalVariables: map[string]any{},
+		clusters:        newFakeClusters(),
 
 		generalSettings: map[string]any{
 			// A field the provider does not model, to prove a read-modify-write
@@ -209,6 +221,7 @@ func (f *fakeDSS) handler() http.Handler {
 	mux.HandleFunc("/public/api/admin/licensing/status", f.handleLicensingStatus)
 	mux.HandleFunc("/public/api/admin/iam/", f.handleSignOnSettings)
 	mux.HandleFunc("/public/api/admin/variables/", f.handleGlobalVariables)
+	mux.HandleFunc("/public/api/admin/clusters/", f.handleClusters)
 	mux.HandleFunc("/public/api/admin/global-api-keys/", f.handleGlobalAPIKeys)
 	mux.HandleFunc("/public/api/plugins/", f.handlePlugins)
 	mux.HandleFunc("/public/api/futures/", f.handleFutures)
@@ -873,7 +886,46 @@ func (f *fakeDSS) handleCodeEnvs(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusNotFound, "No such code env: "+key)
 			return
 		}
-		writeJSON(w, map[string]any{"messages": map[string]any{"error": false, "messages": []any{}}})
+		f.packageInstalls[key]++
+
+		// A package pip cannot find fails the build, and DSS says so inside a
+		// result that arrives with a success status.
+		spec, _ := f.codeEnvs[key]["specPackageList"].(string)
+		result := map[string]any{"messages": map[string]any{
+			"messages": []any{map[string]any{
+				"severity": "SUCCESS", "isFatal": false, "code": "INFO_CODEENV_UPDATE_SUCCESS",
+				"message": "Environment update success: Code env '" + key + "' built with success",
+			}},
+			"maxSeverity": "SUCCESS", "anyMessage": true, "success": true,
+			"warning": false, "error": false, "fatal": false,
+		}}
+		if strings.Contains(spec, "doesnotexist") {
+			result = map[string]any{"messages": map[string]any{
+				"messages": []any{map[string]any{
+					"severity": "ERROR", "isFatal": true, "code": "ERR_CODEENV_UPDATE_FAILED",
+					"title":   "Environment update failed",
+					"details": "Failed to install pip packages (exit code: 1)",
+					"message": "Environment update failed: Failed to install pip packages (exit code: 1)",
+				}},
+				"maxSeverity": "ERROR", "anyMessage": true, "success": false,
+				"warning": false, "error": true, "fatal": true,
+			}}
+		}
+
+		// Asked not to wait, DSS answers at once with a task to poll.
+		if r.URL.Query().Get("wait") == "false" {
+			started := f.startFuture(fakeFuture{result: result, readyAt: time.Now().Add(f.codeEnvBuildTime)})
+			writeJSON(w, started)
+			return
+		}
+
+		// Otherwise it holds the request open until the build is over, however
+		// long that is and whatever the caller's patience.
+		wait := f.codeEnvBuildTime
+		f.mu.Unlock()
+		time.Sleep(wait)
+		f.mu.Lock()
+		writeJSON(w, result)
 		return
 	}
 
@@ -912,6 +964,11 @@ func (f *fakeDSS) handleCodeEnvs(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		var body map[string]any
 		if !decodeBody(w, r, &body) {
+			return
+		}
+		// A name that is taken is refused, with a 500.
+		if _, exists := f.codeEnvs[key]; exists {
+			writeErr(w, http.StatusInternalServerError, lang+" env "+name+" already exists")
 			return
 		}
 		interpreter, _ := body["pythonInterpreter"].(string)

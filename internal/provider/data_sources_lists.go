@@ -642,3 +642,109 @@ func (d *pluginsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
+
+// ---------------------------------------------------------------------------
+// dataiku_clusters
+// ---------------------------------------------------------------------------
+
+var (
+	_ datasource.DataSource              = (*clustersDataSource)(nil)
+	_ datasource.DataSourceWithConfigure = (*clustersDataSource)(nil)
+)
+
+// NewClustersDataSource returns the dataiku_clusters data source.
+func NewClustersDataSource() datasource.DataSource { return &clustersDataSource{} }
+
+type clustersDataSource struct {
+	client *dataiku.Client
+}
+
+type clustersDataSourceModel struct {
+	ID       types.String              `tfsdk:"id"`
+	IDs      types.List                `tfsdk:"ids"`
+	Clusters []clusterSummaryDataModel `tfsdk:"clusters"`
+}
+
+type clusterSummaryDataModel struct {
+	ID              types.String `tfsdk:"id"`
+	Name            types.String `tfsdk:"name"`
+	Type            types.String `tfsdk:"type"`
+	Architecture    types.String `tfsdk:"architecture"`
+	State           types.String `tfsdk:"state"`
+	Owner           types.String `tfsdk:"owner"`
+	UsedInProjects  types.Int64  `tfsdk:"used_in_projects"`
+	UsedInScenarios types.Int64  `tfsdk:"used_in_scenarios"`
+}
+
+func (d *clustersDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_clusters"
+}
+
+func (d *clustersDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		MarkdownDescription: "Lists every cluster defined on a Dataiku DSS instance, sorted by id.\n\n" +
+			"`ids` is what `terraform import` takes for `dataiku_cluster`. A cluster's id is not always " +
+			"its name: DSS derives the id when the cluster is created, and a rename does not change it.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{Computed: true, MarkdownDescription: listDataSourceIDDescription},
+			"ids": schema.ListAttribute{
+				Computed:            true,
+				ElementType:         types.StringType,
+				MarkdownDescription: "Ids of all clusters, convenient for `for_each`.",
+			},
+			"clusters": schema.ListNestedAttribute{
+				Computed:            true,
+				MarkdownDescription: "One entry per cluster.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"id":                schema.StringAttribute{Computed: true, MarkdownDescription: "Id of the cluster."},
+						"name":              schema.StringAttribute{Computed: true, MarkdownDescription: "Name of the cluster."},
+						"type":              schema.StringAttribute{Computed: true, MarkdownDescription: "`manual`, or the plugin cluster type."},
+						"architecture":      schema.StringAttribute{Computed: true, MarkdownDescription: "`KUBERNETES` or `HADOOP`."},
+						"state":             schema.StringAttribute{Computed: true, MarkdownDescription: "`RUNNING` once started, `NONE` otherwise."},
+						"owner":             schema.StringAttribute{Computed: true, MarkdownDescription: "Login of the cluster's owner."},
+						"used_in_projects":  schema.Int64Attribute{Computed: true, MarkdownDescription: "How many projects run on the cluster. A project that inherits the instance default counts when this is the default cluster."},
+						"used_in_scenarios": schema.Int64Attribute{Computed: true, MarkdownDescription: "How many scenarios start or stop the cluster."},
+					},
+				},
+			},
+		},
+	}
+}
+
+func (d *clustersDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+	d.client = clientFromDataSourceConfigure(req, &resp.Diagnostics)
+}
+
+func (d *clustersDataSource) Read(ctx context.Context, _ datasource.ReadRequest, resp *datasource.ReadResponse) {
+	clusters, err := d.client.ListClusters(ctx)
+	if err != nil {
+		resp.Diagnostics.AddError("Unable to list Dataiku clusters", err.Error())
+		return
+	}
+	sort.Slice(clusters, func(i, j int) bool { return clusters[i].ID < clusters[j].ID })
+
+	state := clustersDataSourceModel{
+		ID:       types.StringValue(d.client.Host()),
+		Clusters: make([]clusterSummaryDataModel, 0, len(clusters)),
+	}
+	ids := make([]string, 0, len(clusters))
+	for _, c := range clusters {
+		ids = append(ids, c.ID)
+		state.Clusters = append(state.Clusters, clusterSummaryDataModel{
+			ID:              types.StringValue(c.ID),
+			Name:            types.StringValue(c.Name),
+			Type:            types.StringValue(c.Type),
+			Architecture:    types.StringValue(c.Architecture),
+			State:           types.StringValue(c.State),
+			Owner:           types.StringValue(c.Owner),
+			UsedInProjects:  types.Int64Value(int64(c.UsedInProjects)),
+			UsedInScenarios: types.Int64Value(int64(c.UsedInScenarios)),
+		})
+	}
+	state.IDs = toStringList(ctx, ids, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}

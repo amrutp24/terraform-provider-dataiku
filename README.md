@@ -33,12 +33,13 @@ through the [DSS public REST API](https://doc.dataiku.com/dss/latest/publicapi/r
 | `dataiku_container_image_build_config` | `dataiku_code_envs` |
 | `dataiku_container_execution_config` | `dataiku_global_api_keys` |
 | `dataiku_container_settings` | `dataiku_plugins` |
-| `dataiku_global_api_key` | |
+| `dataiku_global_api_key` | `dataiku_clusters` |
 | `dataiku_plugin` | |
 | `dataiku_global_variables` | |
 | `dataiku_sso_settings` | |
 | `dataiku_ldap_settings` | |
 | `dataiku_azure_ad_settings` | |
+| `dataiku_cluster` | |
 
 ## Try it without a Dataiku instance
 
@@ -151,18 +152,20 @@ your own instance when `DATAIKU_HOST` and `DATAIKU_API_KEY` are set, through
 | `dataiku_user`, `dataiku_group`, `dataiku_connection` | Full lifecycle, including the write-only password and connection parameters. |
 | `dataiku_code_env` | Full lifecycle, including a real package install. |
 | `dataiku_scenario` | Custom Python scenarios, yes. Temporal triggers need a licence that covers them and were not exercised. |
-| `dataiku_container_image_build_config`, `_execution_config`, `dataiku_container_settings` | The writes and read-backs, yes. The execution they configure is licence-gated, and was run end to end once, on a licensed GCP instance: cluster and registry through a base image build to a recipe pod reaching `DONE`. |
+| `dataiku_container_image_build_config`, `_execution_config`, `dataiku_container_settings` | The writes and read-backs, yes. The execution they configure was run end to end on GCP twice: on a licensed instance, from cluster and registry through a base image build to a recipe pod reaching `DONE`, and on DSS 15.2.0 with no licence installed, where a recipe ran in a pod under each profile of [`examples/workload-profiles`](examples/workload-profiles). |
 | `dataiku_global_api_key` | Full lifecycle on DSS 15 in Docker, including import, and each created key was used to authenticate. |
 | `dataiku_plugin` | Full lifecycle on DSS 15.2.0 in Docker: installed from the store and from git, updated, its code environment built, imported and deleted. Plugin settings and presets are not managed. |
+| `dataiku_cluster` | Full lifecycle on DSS 15.2.0 in Docker with a cluster type made for the tests: created, started, stopped, changed while running, renamed, imported and deleted. Through Dataiku's GKE plugin, from DSS on a Compute Engine instance, a GKE cluster was attached, stopped and started again, and another was created with one node, changed while it ran, and deleted from Google Cloud on destroy. No EKS or AKS cluster was attached or created. |
 | `dataiku_global_variables` | Full lifecycle on DSS 15.2.0 in Docker, including import and putting the previous variables back. |
 | `dataiku_sso_settings` | The writes and read-backs on DSS 15.2.0 in Docker, including import, secrets and restoring on destroy. OpenID Connect was also run end to end: with the settings written by this resource and nothing else, a test playing the browser's part signed a user in through Keycloak 26.4, and a wrong client secret was turned away. SAML and SPNEGO were stored and not signed in through. |
 | `dataiku_ldap_settings`, `dataiku_azure_ad_settings` | The writes and read-backs only. No directory or tenant was behind them. LDAP was stored and could not be switched on, which needs a licence. |
-| All twelve data sources | Yes. |
+| All thirteen data sources | Yes. |
 
-The most recent full run was on 2026-12-19 against DSS 15.2.0 in Docker with
-no licence installed: 57 acceptance tests passed, 14 were skipped and none
-failed. The sign-in through Keycloak was run the same day and is not in that
-count, because it needs an identity provider running. DSS 15.0.0 was last run on 2026-11-21, before `dataiku_plugin` and
+The most recent full run was on 2026-12-20 against DSS 15.2.0 in Docker with
+no licence installed: 75 acceptance tests passed, 18 were skipped and none
+failed. The sign-in through Keycloak and the GKE tests are not in that
+count, because they need an identity provider and a Compute Engine instance.
+DSS 15.0.0 was last run on 2026-11-21, before `dataiku_plugin` and
 everything after it existed, with 37 passed and none failed.
 What was skipped is the licence-gated scenario cases above, the connection
 test that wants a database, and the cases that only make sense against the
@@ -233,6 +236,11 @@ The other three are that module wired to a platform.
 [`examples/provisioning`](examples/provisioning) has four root configurations
 you can apply directly: Docker, AWS, GCP and Azure. Each stands up a running
 DSS; the Docker one also shows the configuration layer on top.
+
+[`examples/workload-profiles`](examples/workload-profiles) goes on from
+there on Google Cloud: it attaches a GKE cluster and defines an execution
+configuration for ordinary, CPU-heavy and memory-heavy work, so that a recipe
+picks a profile and runs on a node of that size.
 
 Note that the two layers need **separate applies**: Terraform builds a
 provider's configuration during planning, so the instance has to exist and have

@@ -162,6 +162,7 @@ func TestExpectedResourcesAreRegistered(t *testing.T) {
 		"dataiku_sso_settings",
 		"dataiku_ldap_settings",
 		"dataiku_azure_ad_settings",
+		"dataiku_cluster",
 	}
 	for _, name := range want {
 		if !got[name] {
@@ -188,6 +189,7 @@ func TestExpectedResourcesAreRegistered(t *testing.T) {
 		"dataiku_code_envs",
 		"dataiku_global_api_keys",
 		"dataiku_plugins",
+		"dataiku_clusters",
 	} {
 		if !gotDS[name] {
 			t.Errorf("data source %q is not registered", name)
@@ -208,6 +210,7 @@ func TestSensitiveAttributes(t *testing.T) {
 		"dataiku_sso_settings":      {"secrets_json", "secrets_json_wo"},
 		"dataiku_ldap_settings":     {"secrets_json", "secrets_json_wo"},
 		"dataiku_azure_ad_settings": {"secrets_json", "secrets_json_wo"},
+		"dataiku_cluster":           {"secret_config_json"},
 	}
 
 	for _, factory := range p.Resources(ctx) {

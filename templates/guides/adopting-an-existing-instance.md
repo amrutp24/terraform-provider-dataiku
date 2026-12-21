@@ -66,6 +66,7 @@ Each resource's page gives its import id. The ones that are not simply a name:
 | `dataiku_project_folder` | The id DSS assigned the folder |
 | `dataiku_global_api_key` | The key's id, not its secret or label |
 | `dataiku_plugin` | The plugin's id |
+| `dataiku_cluster` | The cluster's id, which is not always its name |
 | `dataiku_global_variables`, `dataiku_sso_settings`, `dataiku_ldap_settings`, `dataiku_azure_ad_settings`, `dataiku_container_settings` | Anything: there is one per instance |
 
 ## Everything of a kind at once
@@ -114,11 +115,11 @@ and no longer matches is planned for deletion, like any resource whose
 it without deleting it.
 
 `dataiku_users` adopts users the same way, and its page has the example.
-`dataiku_connections`, `dataiku_code_envs`, `dataiku_global_api_keys` and
-`dataiku_plugins` return the ids to import by. Those resources need
-arguments no list can supply, such as a connection's `params_json`, which
-holds credentials, so their blocks are written by hand or generated as
-above.
+`dataiku_connections`, `dataiku_code_envs`, `dataiku_global_api_keys`,
+`dataiku_plugins` and `dataiku_clusters` return the ids to import by. Those
+resources need arguments no list can supply, such as a connection's
+`params_json`, which holds credentials, so their blocks are written by hand
+or generated as above.
 
 ## What an import cannot recover
 
@@ -162,6 +163,13 @@ fields you mean to manage, and supply the secrets again if Terraform should
 own them. A resource that was imported leaves the settings in place when it
 is destroyed, as does `dataiku_global_variables`, because neither saw what
 was there before.
+
+**Clusters.** Importing `dataiku_cluster` brings in a plugin cluster's
+parameters, all of them in `config_json`: nothing on the instance says which
+are credentials. Move those to `secret_config_json`. The cluster's settings
+are not imported. `settings_json` manages only the fields it names, so add
+the ones Terraform should own. `started` is left unset, which means Terraform
+neither starts nor stops the cluster until you say which it should be.
 
 **Containerized execution settings.** `dataiku_container_image_build_config`
 and `dataiku_container_execution_config` seed `settings_json` empty on import,

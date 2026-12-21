@@ -223,6 +223,52 @@ The realm allows the redirect address for the port in `DSS_PORT`, read when
 Keycloak first starts. The test plays the browser's part itself, making the
 calls the DSS login page makes, so nothing has to be clicked.
 
+## Testing a cluster against Google Kubernetes Engine
+
+The cluster tests start and stop a cluster type made for them, which goes
+through every call DSS makes and touches nothing. Two more tests run
+Dataiku's own GKE plugin, and skip unless they are asked for.
+
+They cannot run against the container in this directory. The plugin asks the
+Compute Engine metadata server which project and zone it is in before it does
+anything else, so DSS has to be on a Compute Engine instance. The host also
+needs `gcloud`, `kubectl` and `gke-gcloud-auth-plugin` on the path of the DSS
+user, and its service account needs `roles/container.admin` on the project.
+The plugin binds `cluster-admin` to that account the first time a cluster
+starts, and `roles/container.developer` is not allowed to.
+
+The plugin's code environment builds on Python 3.12, although its descriptor
+stops at 3.11. Both tests install the plugin and remove it afterwards. On an
+instance that has it already they use it as it is and leave it there.
+
+Attaching to a cluster that exists creates nothing in Google Cloud:
+
+```bash
+export DATAIKU_TEST_GKE_CLUSTER=my-cluster
+export DATAIKU_TEST_GKE_ZONE=us-central1-c    # the host's zone when unset
+go test ./internal/provider/ -run TestAccClusterAttachesToGKE -v
+```
+
+The other test has DSS create a GKE cluster with one node, change it while
+it runs, and delete it. It takes about ten minutes, costs what the
+cluster costs for that long, and needs the host's account to be allowed to
+act as the node service account (`roles/iam.serviceAccountUser` on it):
+
+```bash
+export DATAIKU_TEST_GKE_CREATE=1
+export DATAIKU_TEST_GKE_NODE_SERVICE_ACCOUNT=nodes@my-project.iam.gserviceaccount.com
+export DATAIKU_TEST_GKE_MACHINE_TYPE=n2-standard-2    # e2-standard-4 when unset
+go test ./internal/provider/ -run TestAccClusterCreatesAGKECluster -v -timeout 60m
+```
+
+The node gets a 50 GB standard disk and goes on the project's default
+network.
+
+When it fails it leaves the cluster where it is, because deleting the DSS
+cluster would not stop it. Stop it in DSS, or find it with
+`gcloud container clusters list`. `DATAIKU_TEST_GKE_PROJECT` names a project
+other than the host's for either test.
+
 ## Reset or remove it
 
 ```bash
