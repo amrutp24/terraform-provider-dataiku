@@ -95,8 +95,11 @@ All notable changes to this provider are documented here. The format follows
 - Starting and stopping were run on DSS 15.2.0 with a cluster type made for
   the tests, which goes through the same calls and touches nothing. A GKE
   cluster was also attached through Dataiku's GKE plugin, stopped and started
-  again, and a recipe was run on it in a pod. No cluster has been created
-  through this resource, and no EKS or AKS cluster has been attached.
+  again, and a recipe was run on it in a pod. Another was created through
+  the plugin's other type: DSS built a one-node cluster in about six minutes,
+  a change to who may use it left it running, and destroying the resource
+  deleted it from Google Cloud. No EKS or AKS cluster has been attached or
+  created.
 
 - The GKE plugin needs more than the plugin: DSS has to run on a Compute
   Engine instance, with `gcloud`, `kubectl` and `gke-gcloud-auth-plugin`

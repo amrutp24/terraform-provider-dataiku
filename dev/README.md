@@ -250,7 +250,7 @@ go test ./internal/provider/ -run TestAccClusterAttachesToGKE -v
 ```
 
 The other test has DSS create a GKE cluster with one node, change it while
-it runs, and delete it. It takes about a quarter of an hour, costs what the
+it runs, and delete it. It takes about ten minutes, costs what the
 cluster costs for that long, and needs the host's account to be allowed to
 act as the node service account (`roles/iam.serviceAccountUser` on it):
 
