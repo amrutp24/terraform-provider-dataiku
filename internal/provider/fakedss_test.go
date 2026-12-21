@@ -176,7 +176,7 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 		installedInterpreters: map[string]bool{
 			"PYTHON39": true, "PYTHON311": true, "PYTHON312": true,
 		},
-		failedCodeEnvs: map[string]string{},
+		failedCodeEnvs:  map[string]string{},
 		packageInstalls: map[string]int{},
 		// A licensed instance defines several. The tests take the first of
 		// these as their profile, so the fake offers more than one.

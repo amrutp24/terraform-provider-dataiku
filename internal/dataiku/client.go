@@ -25,10 +25,10 @@ const (
 
 // Client talks to a single DSS instance.
 type Client struct {
-	baseURL    *url.URL
-	apiKey     string
-	userAgent  string
-	http       *http.Client
+	baseURL   *url.URL
+	apiKey    string
+	userAgent string
+	http      *http.Client
 	// long carries the few requests that block for as long as the work
 	// behind them takes. It has no timeout of its own: the request's context
 	// bounds it.
