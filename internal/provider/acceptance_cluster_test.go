@@ -297,8 +297,8 @@ resource "dataiku_cluster" "test" {
 						"containerSettings.executionConfigsGenericOverrides.kubeCtlContext": "analytics",
 						// A neighbour of the two fields above, which a write
 						// that sent only those two would have reset.
-						"containerSettings.executionConfigsGenericOverrides.createNamespace": false,
-						"containerSettings.maximumConcurrentImageBuilds":                     5,
+						"containerSettings.executionConfigsGenericOverrides.createNamespace":  false,
+						"containerSettings.executionConfigsGenericOverrides.customSHMValueMB": -1,
 					}),
 				),
 			},
@@ -312,10 +312,10 @@ resource "dataiku_cluster" "test" {
 
   settings_json = jsonencode({
     containerSettings = {
-      maximumConcurrentImageBuilds = 2
       executionConfigsGenericOverrides = {
-        kubeConfigPath = "/home/dataiku/.kube/config"
-        kubeCtlContext = null
+        customSHMValueMB = 2
+        kubeConfigPath   = "/home/dataiku/.kube/config"
+        kubeCtlContext   = null
       }
     }
   })
@@ -348,9 +348,9 @@ resource "dataiku_cluster" "test" {
 							map[string]any{"group": "readers", "use": true, "update": true, "manageUsers": false},
 							map[string]any{"group": "data_team", "use": false, "update": false, "manageUsers": true},
 						},
-						"containerSettings.maximumConcurrentImageBuilds":                    2,
-						"containerSettings.executionConfigsGenericOverrides.kubeConfigPath": "/home/dataiku/.kube/config",
-						"containerSettings.executionConfigsGenericOverrides.kubeCtlContext": nil,
+						"containerSettings.executionConfigsGenericOverrides.customSHMValueMB": 2,
+						"containerSettings.executionConfigsGenericOverrides.kubeConfigPath":   "/home/dataiku/.kube/config",
+						"containerSettings.executionConfigsGenericOverrides.kubeCtlContext":   nil,
 					}),
 				),
 			},
@@ -399,12 +399,12 @@ resource "dataiku_cluster" "test" {
 		Steps: []resource.TestStep{
 			{Config: config},
 			{
-				PreConfig: change("containerSettings.maximumConcurrentImageBuilds", 9),
+				PreConfig: change("containerSettings.executionConfigsGenericOverrides.customSHMValueMB", 9),
 				Config:    config,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
-				Check: checkClusterHolds(client, id, map[string]any{"containerSettings.maximumConcurrentImageBuilds": 9}),
+				Check: checkClusterHolds(client, id, map[string]any{"containerSettings.executionConfigsGenericOverrides.customSHMValueMB": 9}),
 			},
 			{
 				PreConfig: change("containerSettings.executionConfigsGenericOverrides.kubeCtlContext", "someone-elses"),
@@ -417,7 +417,7 @@ resource "dataiku_cluster" "test" {
 				Check: checkClusterHolds(client, id, map[string]any{
 					"containerSettings.executionConfigsGenericOverrides.kubeCtlContext": "analytics",
 					// Putting the managed field back must not undo the other.
-					"containerSettings.maximumConcurrentImageBuilds": 9,
+					"containerSettings.executionConfigsGenericOverrides.customSHMValueMB": 9,
 				}),
 			},
 		},

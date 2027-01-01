@@ -4,6 +4,28 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Notes
+
+- The acceptance suite passes against DSS 14.7.0 in Docker with no licence
+  installed: 117 passed, 18 skipped, none failed, the same as on 15.2.0.
+  Nothing older has been tried. Two things differ there. The 14.7.0 image
+  has Python 3.9 and no 3.12, so a code environment or a plugin needs
+  `python_interpreter = "PYTHON39"`. And a cluster's container settings do
+  not have `maximumConcurrentImageBuilds` or
+  `automaticRebuildOfOutdatedContainerImages`, which arrived in DSS 15.
+  DSS 14.7.0 answers 200 and drops them, and `dataiku_cluster` fails the
+  apply naming the field.
+- `dataiku_cluster` was run through Dataiku's EKS plugin 1.6.0, from DSS
+  15.2.0 on an EC2 instance: an EKS cluster was created with one node,
+  changed while it ran, and deleted from AWS on destroy. The test is
+  `TestAccClusterCreatesAnEKSCluster` and `dev/README.md` says what the host
+  needs. Worth knowing when using the plugin: the destroy returns about two
+  minutes before AWS has finished deleting the cluster, its
+  `networkingSettings` parameter has to be sent even when empty, and its
+  default node pool is three `m7i.4xlarge`.
+
 ## [0.12.0] - 2027-01-01
 
 ### Added
