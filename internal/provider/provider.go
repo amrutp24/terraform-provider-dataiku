@@ -240,6 +240,8 @@ func (p *dataikuProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewClusterResource,
 		NewGeneralSettingsResource,
 		NewProjectGrantResource,
+		NewPluginPresetResource,
+		NewPluginSettingsResource,
 	}
 }
 

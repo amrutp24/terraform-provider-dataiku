@@ -94,6 +94,11 @@ type fakeDSS struct {
 	signOnWrites  int
 	signOnSecrets map[string]string
 
+	// pluginSecrets is the plain text of each preset secret that reached the
+	// instance, by plugin, parameter set type, preset and parameter.
+	pluginSecrets      map[string]string
+	pluginSecretWrites int
+
 	// generalSettingsWrites counts accepted writes of the whole document.
 	generalSettingsWrites int
 
@@ -174,6 +179,7 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 			"project-standards": builtinPlugin("project-standards", "Project Standards Built-In Checks"),
 		},
 		pluginSettings: map[string]map[string]any{},
+		pluginSecrets:  map[string]string{},
 		futures:        map[string]fakeFuture{},
 
 		installedInterpreters: map[string]bool{
@@ -209,6 +215,8 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 	for key, value := range fakeGeneralSettingsDefaults() {
 		f.generalSettings[key] = value
 	}
+	// The cluster plugin a real test instance carries, for its parameter sets.
+	f.installPlugin("eks-clusters", "1.6.0")
 
 	server := httptest.NewServer(f.handler())
 	t.Cleanup(server.Close)
