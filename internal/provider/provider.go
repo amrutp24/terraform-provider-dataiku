@@ -239,6 +239,7 @@ func (p *dataikuProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewAzureADSettingsResource,
 		NewClusterResource,
 		NewGeneralSettingsResource,
+		NewProjectGrantResource,
 	}
 }
 

@@ -351,6 +351,9 @@ func (f *fakeDSS) handleProjects(w http.ResponseWriter, r *http.Request) {
 		if !decodeBody(w, r, &body) {
 			return
 		}
+		if !storeProjectPermissions(w, body) {
+			return
+		}
 		f.permissions[key] = body
 		w.WriteHeader(http.StatusOK)
 	case sub == "variables" && r.Method == http.MethodGet:

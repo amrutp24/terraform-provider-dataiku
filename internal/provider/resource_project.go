@@ -247,19 +247,11 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 
 	// The owner lives on the permissions document, not the metadata one.
 	if !plan.Owner.Equal(state.Owner) {
-		perms, err := r.client.GetProjectPermissions(ctx, projectKey)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Unable to read Dataiku project permissions",
-				fmt.Sprintf("Reading permissions of project %q failed: %s", projectKey, err),
-			)
-			return
-		}
-		perms.Owner = plan.Owner.ValueString()
-		if err := r.client.SetProjectPermissions(ctx, projectKey, *perms); err != nil {
+		owner := plan.Owner.ValueString()
+		if err := r.client.SetProjectOwner(ctx, projectKey, owner); err != nil {
 			resp.Diagnostics.AddError(
 				"Unable to change Dataiku project owner",
-				fmt.Sprintf("Setting the owner of project %q to %q failed: %s", projectKey, perms.Owner, err),
+				fmt.Sprintf("Setting the owner of project %q to %q failed: %s", projectKey, owner, err),
 			)
 			return
 		}

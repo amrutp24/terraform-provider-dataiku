@@ -70,11 +70,16 @@ func permissionBool(description string) schema.BoolAttribute {
 
 func (r *projectPermissionsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The complete access control list of a Dataiku DSS project.\n\n" +
+		MarkdownDescription: "Every grant to a group on a Dataiku DSS project.\n\n" +
 			"This resource is authoritative: it replaces every group grant on the project, so a group " +
 			"given access through the DSS interface is removed on the next apply. Use at most one " +
-			"`dataiku_project_permissions` resource per project.\n\n" +
-			"Destroying this resource clears all group grants but leaves the project and its owner in place.",
+			"`dataiku_project_permissions` resource per project, and do not combine it with a " +
+			"`dataiku_project_grant` to a group on the same project: this one would remove that grant.\n\n" +
+			"To give one group access to a project without taking over the whole list, use " +
+			"`dataiku_project_grant`.\n\n" +
+			"Grants to individual users are left as they are.\n\n" +
+			"Destroying this resource clears all group grants but leaves the project, its owner and " +
+			"the grants to users in place.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -193,12 +198,10 @@ func (r *projectPermissionsResource) Delete(ctx context.Context, req resource.De
 		return
 	}
 
-	// Clear the grants but keep the owner and everything else in the
-	// document, none of which this resource owns.
+	// Clear the grants to groups but keep the owner, the grants to users and
+	// everything else in the document, none of which this resource owns.
 	projectKey := state.ProjectKey.ValueString()
-	err := r.client.UpdateProjectPermissions(ctx, projectKey, func(m map[string]any) {
-		m["permissions"] = []dataiku.ProjectPermission{}
-	})
+	err := r.client.SetProjectGroupPermissions(ctx, projectKey, "", nil)
 	if err != nil && !dataiku.IsNotFound(err) {
 		resp.Diagnostics.AddError(
 			"Unable to clear Dataiku project permissions",
@@ -216,24 +219,12 @@ func (r *projectPermissionsResource) ImportState(ctx context.Context, req resour
 func (r *projectPermissionsResource) write(ctx context.Context, plan *projectPermissionsResourceModel, diags *diag.Diagnostics) {
 	projectKey := plan.ProjectKey.ValueString()
 
-	current, err := r.client.GetProjectPermissions(ctx, projectKey)
-	if err != nil {
-		diags.AddError(
-			"Unable to read Dataiku project permissions",
-			fmt.Sprintf("Reading permissions of project %q failed: %s", projectKey, err),
-		)
-		return
-	}
-
-	desired := dataiku.ProjectPermissions{
-		Owner:       current.Owner,
-		Permissions: expandPermissions(plan.Permission),
-	}
+	// An owner left out of the configuration is kept as it is.
+	owner := ""
 	if !plan.Owner.IsNull() && !plan.Owner.IsUnknown() {
-		desired.Owner = plan.Owner.ValueString()
+		owner = plan.Owner.ValueString()
 	}
-
-	if err := r.client.SetProjectPermissions(ctx, projectKey, desired); err != nil {
+	if err := r.client.SetProjectGroupPermissions(ctx, projectKey, owner, expandPermissions(plan.Permission)); err != nil {
 		diags.AddError(
 			"Unable to set Dataiku project permissions",
 			fmt.Sprintf("Setting permissions of project %q failed: %s", projectKey, err),

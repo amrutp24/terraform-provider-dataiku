@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"sync"
 )
 
 // ProjectListItem is one entry of GET /projects/.
@@ -151,30 +152,88 @@ func (c *Client) GetProjectPermissions(ctx context.Context, projectKey string) (
 	return out, nil
 }
 
+// projectPermissionsLocks holds one mutex per project key.
+//
+// A project's permissions are one document that DSS replaces whole, so every
+// change is a read-modify-write. Terraform applies resources in parallel, and
+// two grants on one project would otherwise each read the document, add their
+// own entry and write it back, the second wiping the first.
+var projectPermissionsLocks sync.Map
+
+func lockProjectPermissions(projectKey string) func() {
+	lock, _ := projectPermissionsLocks.LoadOrStore(projectKey, &sync.Mutex{})
+	mutex := lock.(*sync.Mutex)
+	mutex.Lock()
+	return mutex.Unlock
+}
+
+// ProjectPermissionsDocument returns a project's permissions as DSS holds
+// them: the owner, the grants to groups and to users, and the dashboard
+// authorisations.
+func (c *Client) ProjectPermissionsDocument(ctx context.Context, projectKey string) (map[string]any, error) {
+	out := map[string]any{}
+	if err := c.get(ctx, "/projects/"+url.PathEscape(projectKey)+"/permissions", nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UpdateProjectPermissions reads the current permissions document, applies
 // mutate and writes the whole thing back. The document holds more than the
 // owner and the group grants -- dashboard authorisations and additional
 // dashboard users live there too -- and DSS replaces it wholesale on PUT, so
 // the read-modify-write is what stops those being wiped.
-func (c *Client) UpdateProjectPermissions(ctx context.Context, projectKey string, mutate func(map[string]any)) error {
+//
+// Nothing is written when mutate returns an error.
+func (c *Client) UpdateProjectPermissions(ctx context.Context, projectKey string, mutate func(map[string]any) error) error {
+	defer lockProjectPermissions(projectKey)()
+
 	current := map[string]any{}
 	path := "/projects/" + url.PathEscape(projectKey) + "/permissions"
 	if err := c.get(ctx, path, nil, &current); err != nil {
 		return err
 	}
-	mutate(current)
+	if err := mutate(current); err != nil {
+		return err
+	}
 	return c.put(ctx, path, nil, current, nil)
 }
 
-// SetProjectPermissions replaces the owner and grants of a project, keeping
-// every other field of the permissions document intact.
-func (c *Client) SetProjectPermissions(ctx context.Context, projectKey string, perms ProjectPermissions) error {
-	if perms.Permissions == nil {
-		perms.Permissions = []ProjectPermission{}
-	}
-	return c.UpdateProjectPermissions(ctx, projectKey, func(m map[string]any) {
-		m["owner"] = perms.Owner
-		m["permissions"] = perms.Permissions
+// SetProjectGroupPermissions replaces the grants to groups, keeping every
+// other field of the permissions document intact. An empty owner keeps the
+// owner the project has.
+//
+// Grants to individual users are kept as well. They sit in the same list as
+// the grants to groups, and replacing the list with the groups alone would
+// remove them.
+func (c *Client) SetProjectGroupPermissions(ctx context.Context, projectKey, owner string, grants []ProjectPermission) error {
+	return c.UpdateProjectPermissions(ctx, projectKey, func(m map[string]any) error {
+		entries := make([]any, 0, len(grants))
+		for _, grant := range grants {
+			entries = append(entries, grant)
+		}
+		existing, _ := m["permissions"].([]any)
+		for _, entry := range existing {
+			if grant, ok := entry.(map[string]any); ok {
+				if group, _ := grant["group"].(string); group != "" {
+					continue
+				}
+			}
+			entries = append(entries, entry)
+		}
+		if owner != "" {
+			m["owner"] = owner
+		}
+		m["permissions"] = entries
+		return nil
+	})
+}
+
+// SetProjectOwner changes who owns a project and nothing else.
+func (c *Client) SetProjectOwner(ctx context.Context, projectKey, owner string) error {
+	return c.UpdateProjectPermissions(ctx, projectKey, func(m map[string]any) error {
+		m["owner"] = owner
+		return nil
 	})
 }
 
