@@ -230,3 +230,105 @@ func compactJSON(v any) string {
 	}
 	return string(encoded)
 }
+
+// The two functions below do for a document with lists of objects in it what
+// projectDocument and documentDifferences do for one without.
+//
+// General settings hold such lists: Spark configurations, tag categories,
+// cgroup targets. DSS fills each entry with defaults of its own on a write,
+// so a list read back is never the list that was sent, and comparing the two
+// whole would fail every apply and report drift on every refresh. Entries are
+// therefore compared position by position, on the fields the configuration
+// names, the way the fields of an object are.
+
+// projectValueDeep reads from a stored value the fields a configured value
+// names. An entry of a list is projected onto the configured entry at the same
+// position. An entry past the end of the configured list is returned whole:
+// it is one somebody added, and a plan should show all of it.
+func projectValueDeep(stored, shape any) any {
+	switch wanted := shape.(type) {
+	case map[string]any:
+		inner, ok := stored.(map[string]any)
+		if !ok {
+			if stored != nil {
+				return stored
+			}
+			inner = map[string]any{}
+		}
+		out := make(map[string]any, len(wanted))
+		for key, value := range wanted {
+			out[key] = projectValueDeep(inner[key], value)
+		}
+		return out
+	case []any:
+		entries, ok := stored.([]any)
+		if !ok {
+			return stored
+		}
+		out := make([]any, len(entries))
+		for i, entry := range entries {
+			if i < len(wanted) {
+				out[i] = projectValueDeep(entry, wanted[i])
+				continue
+			}
+			out[i] = entry
+		}
+		return out
+	default:
+		return stored
+	}
+}
+
+// projectDocumentDeep is projectValueDeep for a whole document.
+func projectDocumentDeep(document, shape map[string]any) map[string]any {
+	out, _ := projectValueDeep(document, shape).(map[string]any)
+	return out
+}
+
+// documentDifferencesDeep lists the configured fields an instance did not
+// store as sent, looking inside lists. A list of a different length is
+// reported as one difference; otherwise each entry is compared with the
+// entry stored at the same position.
+func documentDifferencesDeep(configured, stored map[string]any, prefix string) []string {
+	var out []string
+	for _, key := range sortedKeys(configured) {
+		at := key
+		if prefix != "" {
+			at = prefix + "." + key
+		}
+		got, present := stored[key]
+		out = append(out, valueDifferencesDeep(configured[key], got, present, at)...)
+	}
+	return out
+}
+
+func valueDifferencesDeep(want, got any, present bool, at string) []string {
+	switch wanted := want.(type) {
+	case map[string]any:
+		inner, _ := got.(map[string]any)
+		if inner == nil {
+			inner = map[string]any{}
+		}
+		return documentDifferencesDeep(wanted, inner, at)
+	case []any:
+		entries, isList := got.([]any)
+		if !present {
+			return []string{fmt.Sprintf("%s (dropped)", at)}
+		}
+		if !isList || len(entries) != len(wanted) {
+			return []string{fmt.Sprintf("%s (sent %s, stored %s)", at, compactJSON(want), compactJSON(got))}
+		}
+		var out []string
+		for i := range wanted {
+			out = append(out, valueDifferencesDeep(wanted[i], entries[i], true, fmt.Sprintf("%s[%d]", at, i))...)
+		}
+		return out
+	}
+	switch {
+	case !present:
+		return []string{fmt.Sprintf("%s (dropped)", at)}
+	case !jsonEqualValues(want, got):
+		return []string{fmt.Sprintf("%s (sent %s, stored %s)", at, compactJSON(want), compactJSON(got))}
+	}
+	return nil
+}

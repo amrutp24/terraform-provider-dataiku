@@ -94,6 +94,9 @@ type fakeDSS struct {
 	signOnWrites  int
 	signOnSecrets map[string]string
 
+	// generalSettingsWrites counts accepted writes of the whole document.
+	generalSettingsWrites int
+
 	globalVariables map[string]any
 
 	clusters *fakeClusters
@@ -202,6 +205,9 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 				"executionConfigs": []any{},
 			},
 		},
+	}
+	for key, value := range fakeGeneralSettingsDefaults() {
+		f.generalSettings[key] = value
 	}
 
 	server := httptest.NewServer(f.handler())
@@ -699,9 +705,16 @@ func (f *fakeDSS) handleGeneralSettings(w http.ResponseWriter, r *http.Request) 
 			container[kind] = stored
 		}
 
+		if field := generalSettingsTypeMismatch(body, f.generalSettings, ""); field != "" {
+			writeErr(w, http.StatusBadRequest, generalSettingsParseError)
+			return
+		}
+
 		dropUnknownSettings(body, f.generalSettings)
+		storeGeneralSettings(body, f.generalSettings)
 
 		f.generalSettings = body
+		f.generalSettingsWrites++
 		w.WriteHeader(http.StatusOK)
 	default:
 		writeErr(w, http.StatusMethodNotAllowed, "bad method")

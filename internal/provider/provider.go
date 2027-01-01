@@ -238,6 +238,7 @@ func (p *dataikuProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewLDAPSettingsResource,
 		NewAzureADSettingsResource,
 		NewClusterResource,
+		NewGeneralSettingsResource,
 	}
 }
 
