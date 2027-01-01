@@ -242,6 +242,7 @@ func (p *dataikuProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewProjectGrantResource,
 		NewPluginPresetResource,
 		NewPluginSettingsResource,
+		NewPersonalAPIKeyResource,
 	}
 }
 
@@ -258,6 +259,7 @@ func (p *dataikuProvider) DataSources(_ context.Context) []func() datasource.Dat
 		NewConnectionsDataSource,
 		NewCodeEnvsDataSource,
 		NewGlobalAPIKeysDataSource,
+		NewPersonalAPIKeysDataSource,
 		NewPluginsDataSource,
 		NewClustersDataSource,
 	}

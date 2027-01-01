@@ -99,6 +99,10 @@ type fakeDSS struct {
 	pluginSecrets      map[string]string
 	pluginSecretWrites int
 
+	// personalAPIKeys holds every user's personal keys by id, secret
+	// included. See fakedss_personalkeys_test.go.
+	personalAPIKeys map[string]map[string]any
+
 	// generalSettingsWrites counts accepted writes of the whole document.
 	generalSettingsWrites int
 
@@ -180,7 +184,10 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 		},
 		pluginSettings: map[string]map[string]any{},
 		pluginSecrets:  map[string]string{},
-		futures:        map[string]fakeFuture{},
+
+		personalAPIKeys: map[string]map[string]any{},
+
+		futures: map[string]fakeFuture{},
 
 		installedInterpreters: map[string]bool{
 			"PYTHON39": true, "PYTHON311": true, "PYTHON312": true,
@@ -237,6 +244,8 @@ func (f *fakeDSS) handler() http.Handler {
 	mux.HandleFunc("/public/api/admin/variables/", f.handleGlobalVariables)
 	mux.HandleFunc("/public/api/admin/clusters/", f.handleClusters)
 	mux.HandleFunc("/public/api/admin/global-api-keys/", f.handleGlobalAPIKeys)
+	mux.HandleFunc("/public/api/admin/personal-api-keys/", f.handleAdminPersonalAPIKeys)
+	mux.HandleFunc("/public/api/personal-api-keys/", f.handlePersonalAPIKey)
 	mux.HandleFunc("/public/api/plugins/", f.handlePlugins)
 	mux.HandleFunc("/public/api/futures/", f.handleFutures)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
