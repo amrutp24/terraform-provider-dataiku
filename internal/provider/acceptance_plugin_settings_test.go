@@ -126,7 +126,7 @@ func checkPresetSecret(client *dataiku.Client, fake *fakeDSS, name, plain string
 	return func(*terraform.State) error {
 		preset, err := presetOnInstance(client, testAccPresetSet, name)
 		if err != nil || preset == nil {
-			return fmt.Errorf("reading preset %s: %v", name, err)
+			return fmt.Errorf("reading preset %s: %w", name, err)
 		}
 		held, _ := lookupSetting(preset, "config.secretKey")
 		text, _ := held.(string)

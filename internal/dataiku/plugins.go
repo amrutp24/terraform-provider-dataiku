@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 )
 
 // ---------------------------------------------------------------------------
@@ -149,15 +148,12 @@ func (c *Client) GetPluginSettings(ctx context.Context, id string) (map[string]a
 // one document holding its configuration and all of its presets, and every
 // change to it is a read-modify-write that Terraform may run several of at
 // once.
-var pluginSettingsLocks sync.Map
+var pluginSettingsLocks keyedLocks
 
 // UpdatePluginSettings reads a plugin's settings, applies mutate and writes
 // the document back. Nothing is written when mutate returns an error.
 func (c *Client) UpdatePluginSettings(ctx context.Context, id string, mutate func(map[string]any) error) error {
-	lock, _ := pluginSettingsLocks.LoadOrStore(id, &sync.Mutex{})
-	mutex := lock.(*sync.Mutex)
-	mutex.Lock()
-	defer mutex.Unlock()
+	defer pluginSettingsLocks.lock(id)()
 
 	settings, err := c.GetPluginSettings(ctx, id)
 	if err != nil {

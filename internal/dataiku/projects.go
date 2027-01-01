@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
-	"sync"
 )
 
 // ProjectListItem is one entry of GET /projects/.
@@ -158,13 +157,10 @@ func (c *Client) GetProjectPermissions(ctx context.Context, projectKey string) (
 // change is a read-modify-write. Terraform applies resources in parallel, and
 // two grants on one project would otherwise each read the document, add their
 // own entry and write it back, the second wiping the first.
-var projectPermissionsLocks sync.Map
+var projectPermissionsLocks keyedLocks
 
 func lockProjectPermissions(projectKey string) func() {
-	lock, _ := projectPermissionsLocks.LoadOrStore(projectKey, &sync.Mutex{})
-	mutex := lock.(*sync.Mutex)
-	mutex.Lock()
-	return mutex.Unlock
+	return projectPermissionsLocks.lock(projectKey)
 }
 
 // ProjectPermissionsDocument returns a project's permissions as DSS holds
