@@ -3,18 +3,24 @@
 page_title: "dataiku_project_permissions Resource - Dataiku"
 subcategory: ""
 description: |-
-  The complete access control list of a Dataiku DSS project.
-  This resource is authoritative: it replaces every group grant on the project, so a group given access through the DSS interface is removed on the next apply. Use at most one dataiku_project_permissions resource per project.
-  Destroying this resource clears all group grants but leaves the project and its owner in place.
+  Every grant to a group on a Dataiku DSS project.
+  This resource is authoritative: it replaces every group grant on the project, so a group given access through the DSS interface is removed on the next apply. Use at most one dataiku_project_permissions resource per project, and do not combine it with a dataiku_project_grant to a group on the same project: this one would remove that grant.
+  To give one group access to a project without taking over the whole list, use dataiku_project_grant.
+  Grants to individual users are left as they are.
+  Destroying this resource clears all group grants but leaves the project, its owner and the grants to users in place.
 ---
 
 # dataiku_project_permissions (Resource)
 
-The complete access control list of a Dataiku DSS project.
+Every grant to a group on a Dataiku DSS project.
 
-This resource is authoritative: it replaces every group grant on the project, so a group given access through the DSS interface is removed on the next apply. Use at most one `dataiku_project_permissions` resource per project.
+This resource is authoritative: it replaces every group grant on the project, so a group given access through the DSS interface is removed on the next apply. Use at most one `dataiku_project_permissions` resource per project, and do not combine it with a `dataiku_project_grant` to a group on the same project: this one would remove that grant.
 
-Destroying this resource clears all group grants but leaves the project and its owner in place.
+To give one group access to a project without taking over the whole list, use `dataiku_project_grant`.
+
+Grants to individual users are left as they are.
+
+Destroying this resource clears all group grants but leaves the project, its owner and the grants to users in place.
 
 ## Example Usage
 

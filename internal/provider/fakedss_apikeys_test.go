@@ -69,7 +69,8 @@ func (f *fakeDSS) authenticates(secret string) bool {
 			return true
 		}
 	}
-	return false
+	_, personal := f.personalKeyUser(secret)
+	return personal
 }
 
 // storedAPIKey builds the document DSS keeps from the one it was sent. It is

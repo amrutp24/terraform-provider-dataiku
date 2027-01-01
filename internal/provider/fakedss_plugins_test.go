@@ -163,12 +163,7 @@ func (f *fakeDSS) installPlugin(id, version string) {
 		"meta": map[string]any{"label": id, "author": "Dataiku"},
 	}
 	if _, kept := f.pluginSettings[id]; !kept {
-		f.pluginSettings[id] = map[string]any{
-			"config": map[string]any{}, "presets": []any{}, "permissions": []any{},
-			"parameterSets": []any{}, "appTemplates": []any{},
-			"detailsNotVisible": false, "excludedFromCDE": false,
-			"defaultPermission": map[string]any{"admin": false, "canViewComponents": true},
-		}
+		f.pluginSettings[id] = fakePluginSettings(id)
 	}
 }
 
@@ -231,8 +226,15 @@ func (f *fakeDSS) handlePlugins(w http.ResponseWriter, r *http.Request) {
 
 	if action == "settings" {
 		if !installed {
-			// Not a 404, and not about permissions either.
-			writeErr(w, http.StatusForbidden, "Failed to read plugin permissions")
+			// Not a 404, and not about permissions either. The reason is
+			// in the detail only.
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			writeJSONBody(w, map[string]any{
+				"message": "Failed to read plugin permissions",
+				"detailedMessage": "Failed to read plugin permissions, caused by: " +
+					"IllegalArgumentException: Plugin " + id + " is not installed",
+			})
 			return
 		}
 		if r.Method == http.MethodGet {
@@ -240,8 +242,8 @@ func (f *fakeDSS) handlePlugins(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// A write keeps whatever it does not mention.
-		for key, value := range body {
-			f.pluginSettings[id][key] = value
+		if !f.storePluginSettings(w, id, body) {
+			return
 		}
 		writeJSON(w, pluginMessages(false, false, "", ""))
 		return

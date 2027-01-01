@@ -94,6 +94,18 @@ type fakeDSS struct {
 	signOnWrites  int
 	signOnSecrets map[string]string
 
+	// pluginSecrets is the plain text of each preset secret that reached the
+	// instance, by plugin, parameter set type, preset and parameter.
+	pluginSecrets      map[string]string
+	pluginSecretWrites int
+
+	// personalAPIKeys holds every user's personal keys by id, secret
+	// included. See fakedss_personalkeys_test.go.
+	personalAPIKeys map[string]map[string]any
+
+	// generalSettingsWrites counts accepted writes of the whole document.
+	generalSettingsWrites int
+
 	globalVariables map[string]any
 
 	clusters *fakeClusters
@@ -171,7 +183,11 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 			"project-standards": builtinPlugin("project-standards", "Project Standards Built-In Checks"),
 		},
 		pluginSettings: map[string]map[string]any{},
-		futures:        map[string]fakeFuture{},
+		pluginSecrets:  map[string]string{},
+
+		personalAPIKeys: map[string]map[string]any{},
+
+		futures: map[string]fakeFuture{},
 
 		installedInterpreters: map[string]bool{
 			"PYTHON39": true, "PYTHON311": true, "PYTHON312": true,
@@ -203,6 +219,11 @@ func newFakeDSS(t *testing.T) (*fakeDSS, string) {
 			},
 		},
 	}
+	for key, value := range fakeGeneralSettingsDefaults() {
+		f.generalSettings[key] = value
+	}
+	// The cluster plugin a real test instance carries, for its parameter sets.
+	f.installPlugin("eks-clusters", "1.6.0")
 
 	server := httptest.NewServer(f.handler())
 	t.Cleanup(server.Close)
@@ -223,6 +244,8 @@ func (f *fakeDSS) handler() http.Handler {
 	mux.HandleFunc("/public/api/admin/variables/", f.handleGlobalVariables)
 	mux.HandleFunc("/public/api/admin/clusters/", f.handleClusters)
 	mux.HandleFunc("/public/api/admin/global-api-keys/", f.handleGlobalAPIKeys)
+	mux.HandleFunc("/public/api/admin/personal-api-keys/", f.handleAdminPersonalAPIKeys)
+	mux.HandleFunc("/public/api/personal-api-keys/", f.handlePersonalAPIKey)
 	mux.HandleFunc("/public/api/plugins/", f.handlePlugins)
 	mux.HandleFunc("/public/api/futures/", f.handleFutures)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -343,6 +366,9 @@ func (f *fakeDSS) handleProjects(w http.ResponseWriter, r *http.Request) {
 	case sub == "permissions" && r.Method == http.MethodPut:
 		var body map[string]any
 		if !decodeBody(w, r, &body) {
+			return
+		}
+		if !storeProjectPermissions(w, body) {
 			return
 		}
 		f.permissions[key] = body
@@ -699,9 +725,16 @@ func (f *fakeDSS) handleGeneralSettings(w http.ResponseWriter, r *http.Request) 
 			container[kind] = stored
 		}
 
+		if field := generalSettingsTypeMismatch(body, f.generalSettings, ""); field != "" {
+			writeErr(w, http.StatusBadRequest, generalSettingsParseError)
+			return
+		}
+
 		dropUnknownSettings(body, f.generalSettings)
+		storeGeneralSettings(body, f.generalSettings)
 
 		f.generalSettings = body
+		f.generalSettingsWrites++
 		w.WriteHeader(http.StatusOK)
 	default:
 		writeErr(w, http.StatusMethodNotAllowed, "bad method")

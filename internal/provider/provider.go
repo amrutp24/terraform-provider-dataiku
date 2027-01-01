@@ -238,6 +238,11 @@ func (p *dataikuProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewLDAPSettingsResource,
 		NewAzureADSettingsResource,
 		NewClusterResource,
+		NewGeneralSettingsResource,
+		NewProjectGrantResource,
+		NewPluginPresetResource,
+		NewPluginSettingsResource,
+		NewPersonalAPIKeyResource,
 	}
 }
 
@@ -254,6 +259,7 @@ func (p *dataikuProvider) DataSources(_ context.Context) []func() datasource.Dat
 		NewConnectionsDataSource,
 		NewCodeEnvsDataSource,
 		NewGlobalAPIKeysDataSource,
+		NewPersonalAPIKeysDataSource,
 		NewPluginsDataSource,
 		NewClustersDataSource,
 	}

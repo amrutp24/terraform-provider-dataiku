@@ -61,11 +61,14 @@ Each resource's page gives its import id. The ones that are not simply a name:
 | Resource | Import id |
 | --- | --- |
 | `dataiku_project`, `dataiku_project_permissions`, `dataiku_project_variables` | The project key |
+| `dataiku_project_grant` | `<project_key>/group/<name>` or `<project_key>/user/<login>` |
 | `dataiku_code_env` | `<lang>/<name>`, for example `PYTHON/ml-python311` |
 | `dataiku_scenario` | `<project_key>/<scenario_id>` |
 | `dataiku_project_folder` | The id DSS assigned the folder |
-| `dataiku_global_api_key` | The key's id, not its secret or label |
-| `dataiku_plugin` | The plugin's id |
+| `dataiku_global_api_key`, `dataiku_personal_api_key` | The key's id, not its secret or label |
+| `dataiku_plugin`, `dataiku_plugin_settings` | The plugin's id |
+| `dataiku_plugin_preset` | `<plugin_id>/<parameter_set>/<name>` |
+| `dataiku_general_settings` | The fields to manage, separated by commas, such as `maxRunningActivities,limits.attachmentBytes` |
 | `dataiku_cluster` | The cluster's id, which is not always its name |
 | `dataiku_global_variables`, `dataiku_sso_settings`, `dataiku_ldap_settings`, `dataiku_azure_ad_settings`, `dataiku_container_settings` | Anything: there is one per instance |
 
@@ -116,7 +119,8 @@ it without deleting it.
 
 `dataiku_users` adopts users the same way, and its page has the example.
 `dataiku_connections`, `dataiku_code_envs`, `dataiku_global_api_keys`,
-`dataiku_plugins` and `dataiku_clusters` return the ids to import by. Those
+`dataiku_personal_api_keys`, `dataiku_plugins` and `dataiku_clusters` return
+the ids to import by. Those
 resources need arguments no list can supply, such as a connection's
 `params_json`, which holds credentials, so their blocks are written by hand
 or generated as above.
@@ -129,7 +133,9 @@ rather than the instance's state. After importing, check these.
 **Secrets.** DSS never returns a user's password, a connection's secret
 parameters or an API key's secret. An imported `dataiku_user` has a null
 password, an imported `dataiku_connection` needs its credentials supplied
-again in `params_json`, and an imported `dataiku_global_api_key` has no `key`.
+again in `params_json`, and an imported `dataiku_global_api_key` or
+`dataiku_personal_api_key` has no `key`. An imported `dataiku_plugin_preset`
+comes without its password parameters.
 
 **Abilities on groups and API keys.** The `permissions` map tracks only the
 ability names your configuration lists, and an import has no configuration to
@@ -148,7 +154,10 @@ project: setting it forces a new project.
 
 **Project permissions are authoritative.** Once imported and applied,
 `dataiku_project_permissions` owns every group grant on the project. A grant
-somebody adds in the DSS interface later is removed by the next apply.
+to a group that somebody adds in the DSS interface later is removed by the
+next apply. Grants to individual users are left alone. To manage some grants
+and leave the rest to other people, use `dataiku_project_grant` for each one
+instead.
 
 **Scenario ids made in the DSS interface.** A scenario created through the
 API gets its id from its name, with anything that is not a letter, digit, dot

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -126,12 +127,42 @@ func (c *Client) DeletePlugin(ctx context.Context, id string, force bool) error 
 }
 
 // GetPluginSettings returns a plugin's settings document.
+//
+// DSS answers 403 "Failed to read plugin permissions" for a plugin that is
+// not installed, with the real reason in the detail. That is reported as not
+// found, so that callers can tell it from a key that may not read settings.
 func (c *Client) GetPluginSettings(ctx context.Context, id string) (map[string]any, error) {
 	out := map[string]any{}
 	if err := c.get(ctx, "/plugins/"+url.PathEscape(id)+"/settings", nil, &out); err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden &&
+			strings.Contains(apiErr.Message+" "+apiErr.Detail, "is not installed") {
+			apiErr.notFound = true
+		}
 		return nil, err
 	}
 	return out, nil
+}
+
+// pluginSettingsLocks holds one mutex per plugin id. A plugin's settings are
+// one document holding its configuration and all of its presets, and every
+// change to it is a read-modify-write that Terraform may run several of at
+// once.
+var pluginSettingsLocks keyedLocks
+
+// UpdatePluginSettings reads a plugin's settings, applies mutate and writes
+// the document back. Nothing is written when mutate returns an error.
+func (c *Client) UpdatePluginSettings(ctx context.Context, id string, mutate func(map[string]any) error) error {
+	defer pluginSettingsLocks.lock(id)()
+
+	settings, err := c.GetPluginSettings(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := mutate(settings); err != nil {
+		return err
+	}
+	return c.post(ctx, "/plugins/"+url.PathEscape(id)+"/settings", nil, settings, nil)
 }
 
 // SetPluginCodeEnv makes a plugin use the named code environment. The whole

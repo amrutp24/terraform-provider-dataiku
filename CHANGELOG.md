@@ -4,6 +4,96 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `dataiku_general_settings`, which manages the fields it names in the
+  instance's general settings and leaves every other field alone: limits,
+  session and API key policy, cgroups, Spark configurations, global tag
+  categories, code environment options. Until now these were set by hand or
+  by editing `general-settings.json` on the server.
+
+  It is not one to an instance. Several can share a configuration as long as
+  no two name the same field. After each write it reads the settings back and
+  fails the apply, naming the field, when DSS did not store what was asked
+  for. On destroy it puts back the values it replaced. The fields that
+  `dataiku_sso_settings`, `dataiku_ldap_settings`,
+  `dataiku_azure_ad_settings` and the container resources manage are
+  refused, with the name of the resource to use.
+
+- `dataiku_project_grant`, one group's or one user's rights on a project.
+  Unlike `dataiku_project_permissions` it does not own the whole list, so the
+  configuration that creates a project and the one that gives a team access
+  to it can be separate. A grant that was already there is put back when the
+  resource is destroyed.
+
+- `dataiku_plugin_preset`, a preset of one of a plugin's parameter sets, such
+  as the connection details of the EKS plugin or a key for an LLM plugin.
+  Password parameters go in `secret_config_json` or the write-only
+  `secret_config_json_wo`, and `usable_by_all` and `usable_by_groups` say who
+  may use the preset. The parameter set and every parameter name are checked
+  against what the plugin declares before anything is written.
+
+- `dataiku_plugin_settings`, the instance-wide parameters of a plugin.
+
+- `dataiku_personal_api_key`, a key that acts as a given user, which is how a
+  service account gets a key without anyone signing in as it. The secret is
+  returned once and kept in state, as with `dataiku_global_api_key`.
+
+- `dataiku_personal_api_keys`, which lists every user's personal API keys
+  with their owner, creation date and expiry, and never the secret. DSS has
+  no page for this. The list includes keys of users that have since been
+  deleted.
+
+- Two guides: "Copying an instance's configuration" and "Instance settings
+  without editing general-settings.json".
+
+### Fixed
+
+- `dataiku_project_permissions` removed every right granted to an individual
+  user. It wrote the list of group grants as the whole list, and the list in
+  DSS also holds grants to users. It now replaces the group grants and leaves
+  the others. Changing the owner of a `dataiku_project` rewrote the list the
+  same way and no longer does.
+
+- Two resources writing the permissions of one project in the same apply
+  could each read the list, change it and write it back, with the second
+  write undoing the first. Writes to one project's permissions now happen one
+  at a time.
+
+### Notes
+
+- What DSS 15.2.0 does with these documents, measured on a real instance and
+  built into the resources and the test fake:
+
+  - General settings: a field DSS does not know is dropped with a success
+    answer, at the top level, inside objects and inside list entries. An enum
+    value it does not know is replaced by the default. A value of the wrong
+    type is refused without saying which field.
+  - Project permissions: a right DSS does not know is dropped, a grant to a
+    group or user that does not exist is accepted, and two entries for one
+    group are merged.
+  - Plugin settings: a preset whose parameter set the plugin does not have
+    makes DSS answer with success and ignore the whole write, including every
+    other preset in it. A parameter the set does not declare is dropped.
+    A parameter of the wrong type is stored as sent.
+  - Personal API keys: a key cannot be changed once made, so every argument
+    of `dataiku_personal_api_key` replaces it. An expiry asked for on one key
+    is ignored. The lifetime of personal keys is the instance-wide
+    `security.apiKeysLifetimeDays`, which `dataiku_general_settings` can set.
+    It applies to keys made after it is set: the ones already there keep no
+    expiry, and global API keys are not affected by it. Deleting a user
+    leaves the user's keys in place.
+
+- `dataiku_plugin_settings` does not manage password parameters and refuses
+  one that comes back encrypted. That refusal has not been run against a real
+  plugin, because none of the plugins tried has an instance-wide password
+  parameter.
+
+- The plugin preset tests ran against Dataiku's EKS plugin, 1.6.0. Presets of
+  other plugins follow the same document and were not run.
+
 ## [0.11.0] - 2026-12-20
 
 ### Added
