@@ -164,21 +164,35 @@ your own instance when `DATAIKU_HOST` and `DATAIKU_API_KEY` are set, through
 | `dataiku_general_settings` | Full lifecycle on DSS 15.2.0 in Docker, including import, Spark configurations, global tags, and putting previous values back. Each kind of write DSS drops without an error was sent to the real instance and refused by the resource. |
 | `dataiku_project_grant` | Full lifecycle on DSS 15.2.0 in Docker for a group and for a user, including import, twelve grants written to one project at once, and putting back a grant it replaced. |
 | `dataiku_personal_api_key` | Full lifecycle on DSS 15.2.0 in Docker, including import. The created key was used to authenticate and stopped working when replaced, and a key made while the instance set a lifetime of 30 days came out expiring 30 days later. |
-| `dataiku_cluster` | Full lifecycle on DSS 15.2.0 in Docker with a cluster type made for the tests: created, started, stopped, changed while running, renamed, imported and deleted. Through Dataiku's GKE plugin, from DSS on a Compute Engine instance, a GKE cluster was attached, stopped and started again, and another was created with one node, changed while it ran, and deleted from Google Cloud on destroy. No EKS or AKS cluster was attached or created. |
+| `dataiku_cluster` | Full lifecycle on DSS 15.2.0 in Docker with a cluster type made for the tests: created, started, stopped, changed while running, renamed, imported and deleted. Through Dataiku's GKE plugin, from DSS on a Compute Engine instance, a GKE cluster was attached, stopped and started again, and another was created with one node, changed while it ran, and deleted from Google Cloud on destroy. Through Dataiku's EKS plugin 1.6.0, from DSS on an EC2 instance, an EKS cluster was created with one node, changed while it ran, and deleted from AWS on destroy. No EKS cluster was attached, and AKS was not tried. |
 | `dataiku_global_variables` | Full lifecycle on DSS 15.2.0 in Docker, including import and putting the previous variables back. |
 | `dataiku_sso_settings` | The writes and read-backs on DSS 15.2.0 in Docker, including import, secrets and restoring on destroy. OpenID Connect was also run end to end: with the settings written by this resource and nothing else, a test playing the browser's part signed a user in through Keycloak 26.4, and a wrong client secret was turned away. SAML and SPNEGO were stored and not signed in through. |
 | `dataiku_ldap_settings`, `dataiku_azure_ad_settings` | The writes and read-backs only. No directory or tenant was behind them. LDAP was stored and could not be switched on, which needs a licence. |
 | All fourteen data sources | Yes. |
 
-The most recent full run was on 2027-01-01 against DSS 15.2.0 in Docker with
-no licence installed: 117 acceptance tests passed, 18 were skipped and none
-failed. The sign-in through Keycloak and the GKE tests are not in that
-count, because they need an identity provider and a Compute Engine instance.
-DSS 15.0.0 was last run on 2026-11-21, before `dataiku_plugin` and
-everything after it existed, with 37 passed and none failed.
-What was skipped is the licence-gated scenario cases above, the connection
-test that wants a database, and the cases that only make sense against the
-fake. Nothing older than DSS 15 has been tried.
+The full acceptance suite was last run against these versions, each in
+Docker with no licence installed:
+
+| DSS | Run on | Passed | Skipped | Failed |
+|---|---|---|---|---|
+| 15.2.0 | 2027-01-01 | 117 | 18 | 0 |
+| 14.7.0 | 2027-01-01 | 117 | 18 | 0 |
+| 15.0.0 | 2026-11-21 | 37 | | 0 |
+
+The 15.0.0 run predates `dataiku_plugin` and everything after it. The
+sign-in through Keycloak and the GKE and EKS tests are not in these counts,
+because they need an identity provider and a host in that cloud. What was
+skipped is the licence-gated scenario cases above, the connection test that
+wants a database, and the cases that only make sense against the fake.
+Nothing older than DSS 14.7.0 has been tried.
+
+Two things differ on 14.7.0. Its Docker image has Python 3.9 and no 3.12, so
+a `dataiku_code_env` or `dataiku_plugin` there needs
+`python_interpreter = "PYTHON39"`. And a cluster's container settings have
+two fields fewer: `maximumConcurrentImageBuilds` and
+`automaticRebuildOfOutdatedContainerImages` arrived in DSS 15, and 14.7.0
+answers 200 and drops them. `dataiku_cluster` then fails the apply, names
+the field and leaves no cluster behind.
 
 ## Usage
 

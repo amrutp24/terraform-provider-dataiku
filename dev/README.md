@@ -269,6 +269,49 @@ cluster would not stop it. Stop it in DSS, or find it with
 `gcloud container clusters list`. `DATAIKU_TEST_GKE_PROJECT` names a project
 other than the host's for either test.
 
+## Testing a cluster against Amazon EKS
+
+One more test runs Dataiku's EKS plugin, and skips unless it is asked for.
+DSS creates an EKS cluster with one node, changes it while it runs, and
+deletes it.
+
+The plugin runs `eksctl` on the DSS host. It downloads `eksctl` itself, and
+needs `kubectl`, `aws-iam-authenticator` and the AWS CLI on the path of the
+DSS user. It also needs AWS credentials that may create a cluster. DSS on an
+EC2 instance gets those from the instance's role, with no key stored
+anywhere; the set of permissions `eksctl` documents as its minimum was
+enough. That set includes all of EC2 and CloudFormation, so give it to a
+host made for the test and remove it afterwards.
+
+```bash
+export DATAIKU_TEST_EKS_CREATE=1
+export DATAIKU_TEST_EKS_REGION=us-east-1          # the host's region when unset
+export DATAIKU_TEST_EKS_MACHINE_TYPE=t3.medium    # the default
+go test ./internal/provider/ -run TestAccClusterCreatesAnEKSCluster -v -timeout 90m
+```
+
+It took 25 minutes on 2027-01-01 and costs what the cluster, one node and a
+NAT gateway cost for that long. `eksctl` makes a network for the cluster,
+which needs room for one more VPC and one more Elastic IP in the region.
+
+Two things to know about the plugin. Its `networkingSettings` parameter has
+to be sent even when it is empty, because the plugin reads it without
+checking it is there. And its own defaults for a node pool are three
+`m7i.4xlarge` with 200 GB each, so name a machine type and a count.
+
+The destroy returns before AWS has finished. DSS forgets the cluster as soon
+as `eksctl` has asked for the delete, and CloudFormation went on deleting
+the cluster's stack for about two minutes after that. The delete runs with
+the host's credentials, so wait for it before removing the host or its role:
+
+```bash
+aws cloudformation list-stacks --query \
+  'StackSummaries[?starts_with(StackName,`eksctl-`) && StackStatus!=`DELETE_COMPLETE`].[StackName,StackStatus]'
+```
+
+When the test fails it leaves the cluster where it is. Stop it in DSS, or
+find it with `eksctl get cluster`.
+
 ## Reset or remove it
 
 ```bash
@@ -283,3 +326,15 @@ docker compose -f dev/docker-compose.yml down -v       # stop and wipe data
 ```bash
 DSS_VERSION=14.7.0 docker compose -f dev/docker-compose.yml up -d
 ```
+
+To keep it next to an instance that is already running, give it a name, a
+port and a data volume of its own:
+
+```bash
+COMPOSE_PROJECT_NAME=dss14 DSS_CONTAINER_NAME=dss-14 DSS_PORT=10002 \
+  DSS_VERSION=14.7.0 docker compose -f dev/docker-compose.yml up -d
+```
+
+The 14.7.0 image has Python 3.9 and no 3.12, and the 15.2.0 image has both.
+The tests that build a code environment ask for 3.12 unless told otherwise,
+so on 14.7.0 run them with `DATAIKU_TEST_PYTHON_INTERPRETER=PYTHON39`.
