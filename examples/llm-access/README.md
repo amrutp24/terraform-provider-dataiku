@@ -22,7 +22,7 @@ already.
 ```bash
 export DATAIKU_API_KEY=...
 export TF_VAR_dss_url=https://dss.example.com
-export TF_VAR_llm_api_keys='{"openai-general":"...","anthropic-support":"..."}'
+export TF_VAR_llm_api_keys='{"openai-general":"...","mistral-support":"..."}'
 terraform init
 terraform apply
 ```
@@ -33,7 +33,7 @@ with:
 
 ```
 access = {
-  "customer-support" = ["anthropic-support", "openai-general"]
+  "customer-support" = ["mistral-support", "openai-general"]
   "fraud-analytics"  = ["bedrock-fraud", "openai-general"]
 }
 ```
@@ -90,7 +90,7 @@ lose it.
 On DSS 15.2.0 and on 14.7.0, each in Docker with no licence installed, on
 2027-01-01, with made-up keys:
 
-- The example applied from empty with two teams and an OpenAI, an Anthropic
+- The example applied from empty with two teams and an OpenAI, a Mistral AI
   and a Bedrock connection, and planned clean afterwards.
 - Each connection was restricted to the groups asked for, and the two with
   keys held them encrypted.

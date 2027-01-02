@@ -19,8 +19,8 @@ variable "llm_connections" {
   description = <<-EOT
     Model provider connections, keyed by connection name.
 
-    `type` is the DSS connection type: `OpenAI`, `Anthropic`, `AzureOpenAI`,
-    `Bedrock`, `VertexAILLM` and `MistralAI` were all accepted by DSS 15.2.0.
+    `type` is the DSS connection type: `OpenAI`, `MistralAI`, `AzureOpenAI`,
+    `Bedrock` and `VertexAILLM` were all accepted by DSS 15.2.0.
 
     `teams` lists the keys of `teams` allowed to use the connection.
 
@@ -49,8 +49,8 @@ variable "llm_connections" {
       teams       = ["fraud-analytics", "customer-support"]
       params_json = "{\"cachingEnabled\": true}"
     }
-    anthropic-support = {
-      type        = "Anthropic"
+    mistral-support = {
+      type        = "MistralAI"
       description = "Support assistants only"
       teams       = ["customer-support"]
     }

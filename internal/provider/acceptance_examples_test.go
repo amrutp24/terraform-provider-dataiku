@@ -297,12 +297,12 @@ func TestAccExampleLLMAccess(t *testing.T) {
 	run := newExampleRun(t, "llm-access", "1.11.0")
 
 	fraud, support := randName(t, "fraud"), randName(t, "support")
-	openai, anthropic, bedrock := randName(t, "openai"), randName(t, "anthropic"), randName(t, "bedrock")
+	openai, mistral, bedrock := randName(t, "openai"), randName(t, "mistral"), randName(t, "bedrock")
 
 	const (
 		firstOpenAIKey  = "sk-first-made-up-key-0001"
 		secondOpenAIKey = "sk-second-made-up-key-0002"
-		anthropicKey    = "sk-ant-made-up-key-0001"
+		mistralKey      = "mistral-made-up-key-0001"
 	)
 
 	// keys is what the run is given: nothing at all on a run that rotates
@@ -321,8 +321,8 @@ func TestAccExampleLLMAccess(t *testing.T) {
 					"params_json": `{"cachingEnabled": true}`,
 					"key_version": openaiKeyVersion,
 				},
-				anthropic: map[string]any{
-					"type":  "Anthropic",
+				mistral: map[string]any{
+					"type":  "MistralAI",
 					"teams": []string{support},
 				},
 				// Takes no key, which is the branch of the example that
@@ -336,7 +336,7 @@ func TestAccExampleLLMAccess(t *testing.T) {
 			"llm_api_keys": keys,
 		}
 	}
-	bothKeys := map[string]any{openai: firstOpenAIKey, anthropic: anthropicKey}
+	bothKeys := map[string]any{openai: firstOpenAIKey, mistral: mistralKey}
 	noKeys := map[string]any{}
 
 	client, err := testAccAdminClient()
@@ -399,7 +399,7 @@ func TestAccExampleLLMAccess(t *testing.T) {
 	noKeyInState := func() {
 		t.Helper()
 		state := run.stateFile()
-		for _, key := range []string{firstOpenAIKey, secondOpenAIKey, anthropicKey} {
+		for _, key := range []string{firstOpenAIKey, secondOpenAIKey, mistralKey} {
 			if strings.Contains(state, key) {
 				t.Errorf("the key starting %s is in the state file", key[:9])
 			}
@@ -418,10 +418,10 @@ func TestAccExampleLLMAccess(t *testing.T) {
 	run.apply()
 
 	usableOnlyBy(openai, fraud, support)
-	usableOnlyBy(anthropic, support)
+	usableOnlyBy(mistral, support)
 	usableOnlyBy(bedrock, fraud)
 	holdsKey(openai, firstOpenAIKey)
-	holdsKey(anthropic, anthropicKey)
+	holdsKey(mistral, mistralKey)
 	if _, params := stored(bedrock); params["apiKey"] != nil && params["apiKey"] != "" {
 		t.Errorf("%s: a key was stored on a connection that was given none", bedrock)
 	}
@@ -440,7 +440,7 @@ func TestAccExampleLLMAccess(t *testing.T) {
 
 	var access map[string][]string
 	run.output("access", &access)
-	if want := []string{anthropic, openai}; !slices.Equal(access[support], want) {
+	if want := []string{mistral, openai}; !slices.Equal(access[support], want) {
 		t.Errorf("output access[%s] = %v, want %v", support, access[support], want)
 	}
 
@@ -452,9 +452,9 @@ func TestAccExampleLLMAccess(t *testing.T) {
 	run.apply()
 
 	usableOnlyBy(openai, fraud)
-	usableOnlyBy(anthropic, support)
+	usableOnlyBy(mistral, support)
 	holdsKey(openai, firstOpenAIKey)
-	holdsKey(anthropic, anthropicKey)
+	holdsKey(mistral, mistralKey)
 	// A real instance will not say which key it holds. What it returns is
 	// the key encrypted, and if the update had stored that as though it were
 	// a new key, it would have been encrypted a second time and grown.
@@ -474,7 +474,7 @@ func TestAccExampleLLMAccess(t *testing.T) {
 	run.apply()
 
 	holdsKey(openai, secondOpenAIKey)
-	holdsKey(anthropic, anthropicKey)
+	holdsKey(mistral, mistralKey)
 	usableOnlyBy(openai, fraud)
 	if _, params := stored(openai); params["cachingEnabled"] != true {
 		t.Errorf("%s: cachingEnabled was lost when the key was rotated", openai)
@@ -483,7 +483,7 @@ func TestAccExampleLLMAccess(t *testing.T) {
 
 	// And all of it goes again.
 	run.destroy()
-	for _, name := range []string{openai, anthropic, bedrock} {
+	for _, name := range []string{openai, mistral, bedrock} {
 		if _, err := client.GetConnection(context.Background(), name); !dataiku.IsNotFound(err) {
 			t.Errorf("connection %s is still on the instance after destroy (%v)", name, err)
 		}
