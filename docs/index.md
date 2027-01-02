@@ -3,11 +3,14 @@
 page_title: "Dataiku Provider"
 description: |-
   Manages objects on a Dataiku DSS instance through its public REST API.
+  This is an independent community provider. It is not affiliated with, endorsed by or supported by Dataiku. Dataiku and Dataiku DSS are trademarks of Dataiku.
 ---
 
 # Dataiku Provider
 
 Manages objects on a Dataiku DSS instance through its public REST API.
+
+This is an independent community provider. It is not affiliated with, endorsed by or supported by Dataiku. Dataiku and Dataiku DSS are trademarks of Dataiku.
 
 ## Example Usage
 

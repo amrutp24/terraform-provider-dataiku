@@ -87,7 +87,7 @@ lose it.
 
 ## What was run
 
-On DSS 15.2.0 and on 14.7.0, each in Docker with no licence installed, on
+On DSS 15.2.0 and on 14.7.0, each in Docker, on
 2027-01-01, with made-up keys:
 
 - The example applied from empty with two teams and an OpenAI, a Mistral AI

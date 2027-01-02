@@ -7,6 +7,11 @@ through the [DSS public REST API](https://doc.dataiku.com/dss/latest/publicapi/r
 > not provision the instance itself. For that, use the cloud provider of your
 > choice or Dataiku Fleet Manager.
 
+> **Independent project.** This is a community provider. It is not affiliated
+> with, endorsed by or supported by Dataiku. Dataiku and Dataiku DSS are
+> trademarks of Dataiku. DSS is Dataiku's software under Dataiku's licence,
+> and nothing in this repository contains or redistributes it.
+
 ## What it is for
 
 Four jobs a platform team does before machine learning or generative AI
@@ -89,8 +94,10 @@ a few minutes: the image is about 4 GB to download, and DSS then takes a
 minute or two to initialise. When it finishes:
 
 - DSS is at <http://localhost:10000>. Sign in as `admin` / `admin`. The first
-  time, DSS asks you to register for the Free Edition or enter a licence.
-  Nothing here needs either.
+  time, DSS asks you to register for the Free Edition or enter a licence. Do
+  that before going further: Dataiku's documentation says DSS
+  [requires a licence](https://doc.dataiku.com/dss/latest/operations/license.html),
+  and the Free Edition one costs nothing.
 - The project is at <http://localhost:10000/projects/QUICKSTART/>.
 - The key is in `dev/.quickstart.env`, which git ignores.
 
@@ -116,21 +123,20 @@ Throw it all away, data included, with
 [dev/README.md](dev/README.md) has the same steps done by hand, for when you
 want to see each one.
 
-Verified on 2026-11-21 against instances this script had just started, with no
-licence installed: DSS 15.2.0, which is what `dataiku/dss:latest` pulls today,
-and DSS 15.0.0. On both the public API answers and the acceptance suite
-passes with nothing failing. Two things are skipped there because the
-licence does not cover them. Scenario temporal triggers are rejected with
-"Triggers of type temporal are not available in your license", and custom
-Python scenarios need a licence with advanced scenario steps. A
-`dataiku_scenario` using either needs a licensed instance.
+Verified on 2026-11-21 against instances this script had just started: DSS
+15.2.0, which is what `dataiku/dss:latest` pulls today, and DSS 15.0.0. On
+both the acceptance suite passes with nothing failing. What the licence
+covers decides what is skipped. On a registered Free Edition of DSS 14.7.0,
+scenario temporal triggers are rejected with "Triggers of type temporal are
+not available in your license", so a `dataiku_scenario` with one needs a
+licence that includes them. Custom Python scenario steps ran there.
 
 Writing a setting is not the same as the feature working, and some resources
 sit on the wrong side of that line here. The container resources pass on this image
 only because DSS stores and returns what they send. DSS's own interface says
 `Containers are not available with your Free Edition license`, and in this
 project containerized execution was only ever actually run on a licensed
-instance. On an unlicensed image, treat
+instance. On an instance whose licence does not include them, treat
 `dataiku_container_image_build_config`, `dataiku_container_execution_config`
 and `dataiku_container_settings` as verified for the write and the read back,
 and nothing further. The same goes for `dataiku_ldap_settings`,
@@ -173,7 +179,7 @@ your own instance when `DATAIKU_HOST` and `DATAIKU_API_KEY` are set, through
 | `dataiku_user`, `dataiku_group`, `dataiku_connection` | Full lifecycle, including the write-only password and connection parameters. |
 | `dataiku_code_env` | Full lifecycle, including a real package install. |
 | `dataiku_scenario` | Custom Python scenarios, yes. Temporal triggers need a licence that covers them and were not exercised. |
-| `dataiku_container_image_build_config`, `_execution_config`, `dataiku_container_settings` | The writes and read-backs, yes. The execution they configure was run end to end on GCP twice: on a licensed instance, from cluster and registry through a base image build to a recipe pod reaching `DONE`, and on DSS 15.2.0 with no licence installed, where a recipe ran in a pod under each profile of [`examples/workload-profiles`](examples/workload-profiles). |
+| `dataiku_container_image_build_config`, `_execution_config`, `dataiku_container_settings` | The writes and read-backs, yes. The execution they configure was run end to end on GCP twice: on a licensed instance, from cluster and registry through a base image build to a recipe pod reaching `DONE`, and on DSS 15.2.0, where a recipe ran in a pod under each profile of [`examples/workload-profiles`](examples/workload-profiles). |
 | `dataiku_global_api_key` | Full lifecycle on DSS 15 in Docker, including import, and each created key was used to authenticate. |
 | `dataiku_plugin` | Full lifecycle on DSS 15.2.0 in Docker: installed from the store and from git, updated, its code environment built, imported and deleted. |
 | `dataiku_plugin_preset`, `dataiku_plugin_settings` | Full lifecycle on DSS 15.2.0 in Docker against Dataiku's EKS plugin 1.6.0, including a password parameter, who may use a preset, ten presets written to one plugin at once, and import. No other plugin's presets were run, and no plugin with an instance-wide password parameter. |
@@ -187,13 +193,17 @@ your own instance when `DATAIKU_HOST` and `DATAIKU_API_KEY` are set, through
 | All fourteen data sources | Yes. |
 
 The full acceptance suite was last run against these versions, each in
-Docker with no licence installed:
+Docker:
 
 | DSS | Run on | Passed | Skipped | Failed |
 |---|---|---|---|---|
 | 15.2.0 | 2027-01-01 | 117 | 18 | 0 |
-| 14.7.0 | 2027-01-01 | 117 | 18 | 0 |
+| 14.7.0 | 2027-01-02 | 124 | 19 | 0 |
 | 15.0.0 | 2026-11-21 | 37 | | 0 |
+
+The 14.7.0 run was against a registered Free Edition. The 15.2.0 and 15.0.0
+runs were against instances that had not been registered yet, and the
+15.2.0 one predates the tests added since.
 
 The 15.0.0 run predates `dataiku_plugin` and everything after it. The
 sign-in through Keycloak and the GKE and EKS tests are not in these counts,

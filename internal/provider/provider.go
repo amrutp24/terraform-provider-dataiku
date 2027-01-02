@@ -55,7 +55,9 @@ func (p *dataikuProvider) Metadata(_ context.Context, _ provider.MetadataRequest
 
 func (p *dataikuProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages objects on a Dataiku DSS instance through its public REST API.",
+		MarkdownDescription: "Manages objects on a Dataiku DSS instance through its public REST API.\n\n" +
+			"This is an independent community provider. It is not affiliated with, endorsed by or " +
+			"supported by Dataiku. Dataiku and Dataiku DSS are trademarks of Dataiku.",
 		Attributes: map[string]schema.Attribute{
 			"host": schema.StringAttribute{
 				Optional: true,
