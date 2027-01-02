@@ -110,7 +110,8 @@ Done.
   Key:      saved in dev/.quickstart.env, which git ignores
 
 The first time you open DSS it asks you to register for the Free Edition or
-enter a licence. That is DSS, and nothing here needs either.
+enter a licence. Do that before going further: Dataiku's documentation says
+DSS requires a licence, and the Free Edition one costs nothing.
 
 EOF
 if [ "$APPLY" = 1 ]; then

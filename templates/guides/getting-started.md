@@ -27,8 +27,10 @@ On Windows without bash, run `dev\quickstart.ps1` instead.
 When it finishes, DSS is at `http://localhost:10000` (sign in as `admin` /
 `admin`) and the project Terraform made is at
 `http://localhost:10000/projects/QUICKSTART/`. The first time you open DSS it
-asks you to register for the Free Edition or enter a licence. Nothing in the
-example needs either.
+asks you to register for the Free Edition or enter a licence. Do that before
+going further: Dataiku's documentation says DSS
+[requires a licence](https://doc.dataiku.com/dss/latest/operations/license.html),
+and the Free Edition one costs nothing.
 
 What was applied is `examples/quickstart` in the repository. Change it and
 apply again, or use the key the script saved to point your own configuration
@@ -90,16 +92,19 @@ existing instance covers that.
 
 ## What needs a licence
 
-The provider works against a DSS 15 instance with no licence installed. What
-a licence changes is which features DSS will run:
+Dataiku's documentation says DSS
+[requires a licence](https://doc.dataiku.com/dss/latest/operations/license.html),
+so register the instance first. The Free Edition licence costs nothing. Which
+licence you have changes which features DSS will run:
 
 - A `dataiku_scenario` with a `temporal` trigger, or with custom Python steps,
-  is refused by an unlicensed instance.
+  needs a licence that includes them.
 - The containerized execution resources store their settings on any instance,
   but running workloads in containers needs a licence that includes it.
-- `dataiku_user` needs a `user_profile` the instance defines. An unlicensed
-  instance defines only `NONE`, and the provider refuses anything else there
-  at plan time, because DSS would accept it and then break.
+- `dataiku_user` needs a `user_profile` the instance defines. An instance
+  that has not been registered defines only `NONE`, and the provider refuses
+  anything else there at plan time, because DSS would accept it and then
+  break.
 
 ## Tested versions
 

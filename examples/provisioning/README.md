@@ -74,12 +74,12 @@ anything you care about, attach a separate persistent disk, mount it at
 
 ## Licences
 
-None of these need a licence to try the provider. DSS 15 serves the public
-REST API with no licence installed, on a VM built by the cloud modules and in
-the `dataiku/dss` image alike, and projects, groups, users, connections and
-scenarios can all be created through it. What a licence changes is which
-features work once you are in: containerized execution and temporal scenario
-triggers both need one.
+Dataiku's documentation says DSS
+[requires a licence](https://doc.dataiku.com/dss/latest/operations/license.html).
+The Free Edition one costs nothing: DSS asks you to register the first time
+you open it, so do that before applying layer 2. Which licence you have
+changes which features work once you are in: containerized execution and
+temporal scenario triggers both need one that includes them.
 
 If you pin an old image tag or run an older DSS, check first:
 

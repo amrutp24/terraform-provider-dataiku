@@ -28,6 +28,13 @@ All notable changes to this provider are documented here. The format follows
   own modules build. Applied as written for the first time, on DSS 15.2.0
   and 14.7.0, with both packages installed at their pinned versions.
 
+- The README, the getting started guide and the quickstart scripts say to
+  register DSS before using it, and link to Dataiku's statement that DSS
+  requires a licence. They used to say the quickstart needed neither a
+  registration nor a licence. The Free Edition licence costs nothing.
+- The README and the registry page say that this is an independent project,
+  not affiliated with or endorsed by Dataiku.
+
 ### Fixed
 
 - A connection, project or code environment deleted outside Terraform no
@@ -53,9 +60,9 @@ All notable changes to this provider are documented here. The format follows
   an unknown `auditingMode` as `METADATA_ONLY` without saying so, the same
   way it drops a setting whose name it does not know.
 
-- The acceptance suite passes against DSS 14.7.0 in Docker with no licence
-  installed: 117 passed, 18 skipped, none failed, the same as on 15.2.0.
-  Nothing older has been tried. Two things differ there. The 14.7.0 image
+- The acceptance suite passes against DSS 14.7.0 in Docker, on a registered
+  Free Edition: 124 passed, 19 skipped, none failed. Nothing older has been
+  tried. Two things differ there. The 14.7.0 image
   has Python 3.9 and no 3.12, so a code environment or a plugin needs
   `python_interpreter = "PYTHON39"`. And a cluster's container settings do
   not have `maximumConcurrentImageBuilds` or
