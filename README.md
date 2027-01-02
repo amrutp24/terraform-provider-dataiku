@@ -7,6 +7,22 @@ through the [DSS public REST API](https://doc.dataiku.com/dss/latest/publicapi/r
 > not provision the instance itself. For that, use the cloud provider of your
 > choice or Dataiku Fleet Manager.
 
+## What it is for
+
+Four jobs a platform team does before machine learning or generative AI
+work can start on a shared instance, each with an example that has been run
+against a real DSS:
+
+| Job | Start from |
+| --- | --- |
+| Which team may use which model, with the provider keys kept out of state | [`examples/llm-access`](examples/llm-access) |
+| A team's project, groups and a Python environment with pinned packages | [`examples/platform`](examples/platform) |
+| Somewhere for heavy jobs to run: a Kubernetes cluster and a profile per size of workload | [`examples/workload-profiles`](examples/workload-profiles) |
+| A second instance set up like the first | [Copying an instance's configuration](docs/guides/copying-an-instance.md) |
+
+[Use cases](docs/guides/use-cases.md) goes through each, with what was run
+and what was not.
+
 ## Requirements
 
 - Terraform 1.8 or later, or 1.11 for the write-only `_wo` arguments that keep

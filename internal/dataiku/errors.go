@@ -69,6 +69,7 @@ func StatusCode(err error) int {
 
 func newAPIError(method, path string, resp *http.Response) *APIError {
 	apiErr := &APIError{Method: method, Path: path, StatusCode: resp.StatusCode}
+	defer markMissing(apiErr)
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil || len(strings.TrimSpace(string(raw))) == 0 {
@@ -93,4 +94,31 @@ func newAPIError(method, path string, resp *http.Response) *APIError {
 
 	apiErr.Message = truncate(strings.TrimSpace(string(raw)), 512)
 	return apiErr
+}
+
+// markMissing recognises the answers DSS gives in place of a 404 for an object
+// that is not there. Measured on DSS 15.2.0, none of it documented:
+//
+//   - a connection: 400, "Connection 'x' does not exist" on GET and PUT and
+//     the same without the quotes on DELETE
+//   - a code environment: 500, "Not a file: /python/x/desc.json" on GET and
+//     "PYTHON env x doesn't exist" on DELETE
+//   - a project, and anything under one: 403, "Failed to read project
+//     permissions". A project that exists and that the key may not read is
+//     also a 403, but its message is "Action forbidden", so the two do not
+//     get confused.
+//
+// Without this an object deleted in the DSS interface stops every later plan
+// at the refresh, and destroy with it, until somebody removes it from state
+// by hand. The status is left as DSS sent it, so the message stays true.
+func markMissing(e *APIError) {
+	switch {
+	case e.StatusCode == http.StatusBadRequest && strings.HasPrefix(e.Path, "/admin/connections/"):
+		e.notFound = strings.HasPrefix(e.Message, "Connection ") && strings.HasSuffix(e.Message, " does not exist")
+	case e.StatusCode == http.StatusInternalServerError && strings.HasPrefix(e.Path, "/admin/code-envs/"):
+		e.notFound = (strings.HasPrefix(e.Message, "Not a file: ") && strings.HasSuffix(e.Message, "/desc.json")) ||
+			(strings.Contains(e.Message, " env ") && strings.HasSuffix(e.Message, " doesn't exist"))
+	case e.StatusCode == http.StatusForbidden && strings.HasPrefix(e.Path, "/projects/"):
+		e.notFound = e.Message == "Failed to read project permissions"
+	}
 }

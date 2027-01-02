@@ -1,7 +1,9 @@
 package provider
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -343,7 +345,9 @@ func (f *fakeDSS) handleProjects(w http.ResponseWriter, r *http.Request) {
 
 	key, sub := splitFirst(strings.TrimSuffix(rest, "/"))
 	if _, ok := f.projects[key]; !ok {
-		writeErr(w, http.StatusNotFound, "No such project: "+key)
+		// Not a 404. DSS 15.2.0 answers a missing project, and anything
+		// asked of one, with a 403 and this message, whoever is asking.
+		writeErr(w, http.StatusForbidden, "Failed to read project permissions")
 		return
 	}
 
@@ -562,7 +566,13 @@ func (f *fakeDSS) handleConnections(w http.ResponseWriter, r *http.Request) {
 
 	c, ok := f.connections[name]
 	if !ok {
-		writeErr(w, http.StatusNotFound, "No such connection: "+name)
+		// Not a 404 either: DSS 15.2.0 answers 400, with the name quoted on
+		// GET and PUT and bare on DELETE.
+		if r.Method == http.MethodDelete {
+			writeErr(w, http.StatusBadRequest, "Connection "+name+" does not exist")
+		} else {
+			writeErr(w, http.StatusBadRequest, "Connection '"+name+"' does not exist")
+		}
 		return
 	}
 
@@ -579,6 +589,16 @@ func (f *fakeDSS) handleConnections(w http.ResponseWriter, r *http.Request) {
 				if k == "password" {
 					v = ""
 				}
+				// A model provider key is not blanked like a password. DSS
+				// 15.2.0 returns it encrypted, 73 characters starting "e:AE",
+				// and a connection made with write-only parameters stores
+				// whatever comes back here, so a fake that answered in clear
+				// would put the key in state where the real thing does not.
+				if k == "apiKey" {
+					if plain, ok := v.(string); ok && plain != "" {
+						v = fakeEncrypted(plain)
+					}
+				}
 				copied[k] = v
 			}
 			redacted["params"] = copied
@@ -588,6 +608,18 @@ func (f *fakeDSS) handleConnections(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if !decodeBody(w, r, &body) {
 			return
+		}
+		// A key that comes back in the encrypted form this instance gave
+		// out is the key it already holds. Reading a connection, changing
+		// one field and writing it all back is how Dataiku's own client
+		// edits one, so DSS has to accept its own ciphertext.
+		if held, ok := c["params"].(map[string]any); ok {
+			if sent, ok := body["params"].(map[string]any); ok {
+				plain, _ := held["apiKey"].(string)
+				if got, _ := sent["apiKey"].(string); plain != "" && got == fakeEncrypted(plain) {
+					sent["apiKey"] = plain
+				}
+			}
 		}
 		f.connections[name] = body
 		w.WriteHeader(http.StatusOK)
@@ -615,6 +647,28 @@ func (f *fakeDSS) storedConnectionPassword(name string) string {
 	}
 	pwd, _ := params["password"].(string)
 	return pwd
+}
+
+// fakeEncrypted is what the fake returns in place of a model provider key.
+func fakeEncrypted(plain string) string {
+	return fmt.Sprintf("e:AES:%x", sha256.Sum256([]byte(plain)))
+}
+
+// storedConnectionParam reports one parameter of a connection as the
+// instance holds it, before any redaction a read would apply.
+func (f *fakeDSS) storedConnectionParam(name, param string) any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	conn, ok := f.connections[name]
+	if !ok {
+		return nil
+	}
+	params, ok := conn["params"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	return params[param]
 }
 
 func (f *fakeDSS) projectCount() int {
@@ -1061,7 +1115,9 @@ func (f *fakeDSS) handleCodeEnvs(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		env, ok := f.codeEnvs[key]
 		if !ok {
-			writeErr(w, http.StatusNotFound, "No such code env: "+key)
+			// DSS 15.2.0 goes looking for the environment's file and
+			// reports not finding it as a 500.
+			writeErr(w, http.StatusInternalServerError, "Not a file: /"+strings.ToLower(lang)+"/"+name+"/desc.json")
 			return
 		}
 		writeJSON(w, env)
@@ -1078,6 +1134,12 @@ func (f *fakeDSS) handleCodeEnvs(w http.ResponseWriter, r *http.Request) {
 		f.codeEnvs[key] = body
 		w.WriteHeader(http.StatusOK)
 	case http.MethodDelete:
+		if _, ok := f.codeEnvs[key]; !ok {
+			// Deleting one that is not there is a 500 on DSS 15.2.0 as well,
+			// worded differently from the read.
+			writeErr(w, http.StatusInternalServerError, lang+" env "+name+" doesn't exist")
+			return
+		}
 		delete(f.codeEnvs, key)
 		writeJSON(w, map[string]any{"messages": map[string]any{"error": false}})
 	default:
