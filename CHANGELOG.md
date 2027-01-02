@@ -6,7 +6,52 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `examples/llm-access`: which team may use which model. A group for each
+  team, a connection for each model provider account restricted to the teams
+  named on it, and provider keys that go through an ephemeral variable and a
+  write-only argument, so they are in neither the plan nor the state. Taking
+  a team off a connection needs no keys on that run, and rotating a key
+  needs only that one. Run on DSS 15.2.0 and 14.7.0 with made-up keys. No
+  model was called.
+- A guide, "Use cases", that sets out four jobs a platform team does before
+  machine learning or generative AI work can start on a shared instance,
+  with the example for each and what has and has not been run.
+
+### Changed
+
+- `examples/platform` takes `python_interpreter` as a variable, `PYTHON312`
+  unless told otherwise, and installs its packages during the apply. It
+  used to ask for `PYTHON311`, which neither Ubuntu 24.04 nor Dataiku's
+  Docker images have, so the example failed on the instances this project's
+  own modules build. Applied as written for the first time, on DSS 15.2.0
+  and 14.7.0, with both packages installed at their pinned versions.
+
+### Fixed
+
+- A connection, project or code environment deleted outside Terraform no
+  longer stops every later plan and destroy. DSS does not answer 404 for
+  these. On 15.2.0 and 14.7.0 a missing connection is a 400, a missing code
+  environment a 500 and a missing project a 403, and the provider took each
+  for a failure, so the only way forward was `terraform state rm`. The next
+  plan now offers to create the object again, and a destroy goes through.
+  The same holds for the permissions, variables and scenarios of a deleted
+  project. A project that exists and that the API key may not read is still
+  an error: DSS words that refusal differently, and the provider only reads
+  the first as "gone".
+
 ### Notes
+
+- The two examples above are applied by the acceptance suite from the
+  directories people copy them from, with the `terraform` binary and this
+  checkout's provider, so an example that stops working fails a test.
+  `terraform-plugin-testing` cannot do this: it fails on any resource that
+  uses `for_each`. `TestAccExampleLLMAccess` runs against the fake in CI.
+  `TestAccExamplePlatform` needs a real instance.
+- Worth knowing when writing model provider connections: DSS 15.2.0 stores
+  an unknown `auditingMode` as `METADATA_ONLY` without saying so, the same
+  way it drops a setting whose name it does not know.
 
 - The acceptance suite passes against DSS 14.7.0 in Docker with no licence
   installed: 117 passed, 18 skipped, none failed, the same as on 15.2.0.

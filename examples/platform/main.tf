@@ -39,9 +39,14 @@ module "platform" {
     }
   }
 
+  # Installs the packages during the apply, so the environment is ready to
+  # use when it finishes. That takes a few minutes and needs the instance to
+  # reach a package index.
+  build_code_envs = var.build_code_envs
+
   code_envs = {
     ml-python = {
-      python_interpreter = "PYTHON311"
+      python_interpreter = var.python_interpreter
       packages           = <<-EOT
         scikit-learn==1.5.0
         pandas==2.2.2
