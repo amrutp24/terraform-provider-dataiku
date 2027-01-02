@@ -110,7 +110,8 @@ Write-Host "  DSS:      $dssHost   (sign in as admin / admin)"
 Write-Host '  Key:      saved in dev\.quickstart.env.ps1, which git ignores'
 Write-Host ''
 Write-Host 'The first time you open DSS it asks you to register for the Free Edition or'
-Write-Host 'enter a licence. That is DSS, and nothing here needs either.'
+Write-Host 'enter a licence. Do that before going further: Dataiku''s documentation says'
+Write-Host 'DSS requires a licence, and the Free Edition one costs nothing.'
 Write-Host ''
 if (-not $NoApply) {
     Write-Host "  Project:  $dssHost/projects/QUICKSTART/"

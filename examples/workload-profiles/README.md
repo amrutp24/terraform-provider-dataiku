@@ -82,7 +82,10 @@ so `namespace` here is a plain name.
 
 ## What was run
 
-On DSS 15.2.0 with no licence installed, against GKE 1.36, with a general
+Running workloads in containers needs a DSS licence that includes it, and
+the Free Edition does not.
+
+On DSS 15.2.0, against GKE 1.36, with a general
 pool of one 4-CPU 16 GB node, a pool of 4-CPU 4 GB nodes and a pool of 4-CPU
 32 GB nodes, in a project limited to 12 CPUs:
 

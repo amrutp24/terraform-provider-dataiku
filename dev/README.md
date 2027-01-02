@@ -33,33 +33,21 @@ docker compose -f dev/docker-compose.yml logs -f
 
 Then open <http://localhost:10000> and sign in as **admin / admin**.
 
-## You need an instance that serves the public API
+## Register the instance, then check it serves the public API
 
-This provider talks to nothing but the DSS public REST API, and **whether an
-instance serves it varies**. Check rather than assume, because both of these
-are real observations from this project:
+Dataiku's documentation says DSS
+[requires a licence](https://doc.dataiku.com/dss/latest/operations/license.html).
+The Free Edition one costs nothing: open the instance in a browser and fill in
+the form it shows on first start.
 
-- A stock **DSS 15 Community Edition** on GCE, no licence installed and no
-  Enterprise trial (`community: true`, `wasCEEntrepriseTrial: false`), served
-  the API fine. Projects, groups, users, connections and scenarios were all
-  created through it.
-- The **`dataiku/dss`** image this compose file pulls carries no licence and
-  serves the API. Checked on 2026-11-21 against 15.2.0, which is what `latest`
-  is today, and against 15.0.0: the acceptance suite passed on both with
-  nothing failing. The scenario cases a licence gates are skipped there:
-  temporal triggers, rejected with `Triggers of type temporal are not
-  available in your license`, and custom Python scenarios.
-- An **older `dataiku/dss` container** refused outright, and the API key screen
-  reported:
+This provider talks to nothing but the DSS public REST API, and whether an
+instance serves it has varied with the version and the licence. A registered
+Free Edition of DSS 14.7.0 served it. An older `dataiku/dss` container
+refused, and its API key screen reported:
 
   > DSS API is not available with your Free Edition license
 
-  That was an earlier image. It is recorded here because it is the failure to
-  expect if you pin an old tag, not because the current one behaves that way.
-
-The version, the edition and whether the instance has been registered all seem
-to matter, and this project has not isolated which. The check that settles it
-for your instance takes one command:
+The check that settles it for your instance takes one command:
 
 ```bash
 curl -su "$DATAIKU_API_KEY:" http://localhost:10000/public/api/admin/general-settings/ \
@@ -69,34 +57,19 @@ curl -su "$DATAIKU_API_KEY:" http://localhost:10000/public/api/admin/general-set
 `200` and the provider will work. `401` is a bad key. A licence error names
 itself in the response body.
 
-Where a licence does gate things, a Free Edition licence may come with a
-time-limited **Enterprise trial**, and the API works while it runs. This reads
-both the older nested shape and the flatter one DSS 15 returns:
+Which licence you have also changes what the suite can exercise. Scenario
+temporal triggers are rejected with `Triggers of type temporal are not
+available in your license` where the licence does not include them, and custom
+Python scenarios likewise. Those cases are skipped there.
 
-```bash
-curl -su "$DATAIKU_API_KEY:" http://localhost:10000/public/api/admin/licensing/status \
-  | python -c "
-import json, sys
-d = json.load(sys.stdin)
-base = d.get('base', {})
-content = base.get('licenseContent', base)
-props = content.get('properties', base)
-print(content.get('licenseKind') or ('COMMUNITY' if base.get('community') else '?'),
-      props.get('community.eeTrialUntil') or base.get('ceEntrepriseTrialUntil') or 'no EE trial')
-"
-```
-
-A `community.eeTrialUntil` date in the future means the API is available until
-then. Once it passes, expect API access to stop, and you will need a Dataiku
-[trial](https://www.dataiku.com/product/get-started), academic, or commercial
-licence. Install one with:
+To install a licence file you already have:
 
 ```bash
 docker exec dataiku-dss-dev /home/dataiku/dss/bin/dsscli set-license --file /path/inside/container/license.json
 ```
 
-If you have no licence with API access, skip the container entirely: the test
-suite runs against an in-process fake DSS and needs no instance at all.
+If you have no instance to hand, skip the container entirely: the test suite
+runs against an in-process fake DSS and needs no instance at all.
 
 ## Licence profiles differ per instance
 

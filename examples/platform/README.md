@@ -29,7 +29,7 @@ terraform apply
 
 ## What was run
 
-On DSS 15.2.0 and on 14.7.0, each in Docker with no licence installed, on
+On DSS 15.2.0 and on 14.7.0, each in Docker, on
 2027-01-01: the example applied from empty in a little over a minute, most
 of it pip; DSS listed `scikit-learn` 1.5.0 and `pandas` 2.2.2 as installed;
 the plan afterwards was clean; destroy removed the project, the groups, the

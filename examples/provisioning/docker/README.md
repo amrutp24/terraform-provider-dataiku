@@ -51,11 +51,12 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:10000/public/api/auth/
 
 ## Licence
 
-You do not need one for this example. The `dataiku/dss` image serves the
-public REST API with no licence installed, so everything under layer 2 applies
-against a container you started a few minutes ago. A licence changes which
+Dataiku's documentation says DSS
+[requires a licence](https://doc.dataiku.com/dss/latest/operations/license.html).
+The Free Edition one costs nothing: open the container's DSS in a browser and
+register before applying layer 2. Which licence you have changes which
 features work once you are in: containerized execution and temporal scenario
-triggers both need one.
+triggers both need one that includes them.
 
 If you pin an old image tag, check that it answers before going further:
 
