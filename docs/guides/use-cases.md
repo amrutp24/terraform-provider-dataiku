@@ -42,7 +42,7 @@ teams = {
 
 llm_connections = {
   openai-general    = { type = "OpenAI", teams = ["fraud-analytics", "customer-support"] }
-  anthropic-support = { type = "Anthropic", teams = ["customer-support"] }
+  mistral-support = { type = "MistralAI", teams = ["customer-support"] }
   bedrock-fraud     = { type = "Bedrock", teams = ["fraud-analytics"], params_json = "{\"region\": \"us-east-1\"}" }
 }
 ```
